@@ -63,14 +63,16 @@ files, and you uninstall it by deleting that DLL.
 
 ### Status
 
+All features have been tested and work in Dirt Town 0.1.0 (build `32f1c090b71d`).
+
 | Feature | Status |
 |---|---|
-| Money | Tested in game |
-| Run speed multiplier | Needs in-game testing |
-| Teleport | Needs in-game testing |
-| Saved spots per map/save | Needs in-game testing |
+| Money | ✅ Working |
+| Run speed multiplier | ✅ Working |
+| Teleport | ✅ Working |
+| Saved spots per map/save | ✅ Working |
 
-Reports, good or bad, are very welcome. See [Contributing](#contributing).
+Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#contributing).
 
 ---
 
@@ -440,7 +442,7 @@ To fix it:
 
 Issues and pull requests are welcome, especially:
 
-- **Test reports** for the features marked "needs in-game testing", good or bad.
+- **Bug reports**, especially on setups other than a standard Steam install on Windows 10/11.
 - **Fixes after game updates** (new patterns).
 - Tested build steps for Windows / MSYS2.
 
