@@ -1,61 +1,470 @@
 # Dirt Town Mod Menu
 
-An in-game mod menu for Dirt Town (built against version 0.1.0, build `32f1c090b71d`).
-Press **Insert** or **F7** in game to open it.
+An in-game mod menu for **Dirt Town**. Press **Insert** (or **F7**) in game to open it.
 
-| Tab | What it does |
+- **Money:** add, remove or set your balance.
+- **Player:** run speed multiplier, from 0.25× to 10×.
+- **Teleport:** go anywhere on the map on foot, and save spots per map and per save.
+
+It is a single `version.dll` that you drop next to the game's exe. It doesn't modify any game
+files, and you uninstall it by deleting that DLL.
+
+> **Unofficial.** This project is not made, endorsed or supported by the developers of Dirt Town.
+> Please don't report bugs you hit while it is installed to them: remove the DLL and check the
+> problem still happens first.
+
+---
+
+## Contents
+
+- [Features](#features)
+- [Compatibility](#compatibility)
+- [Installing](#installing)
+- [Using the menu](#using-the-menu)
+- [Files the mod creates](#files-the-mod-creates)
+- [Troubleshooting](#troubleshooting)
+- [Building from source](#building-from-source)
+- [How it works](#how-it-works)
+- [Game internals reference (0.1.0)](#game-internals-reference-010)
+- [Updating the mod after a game update](#updating-the-mod-after-a-game-update)
+- [Project layout](#project-layout)
+- [Contributing](#contributing)
+- [Credits and licenses](#credits-and-licenses)
+
+---
+
+## Features
+
+### Money
+- **Add money:** +1K, +10K, +100K or +1M buttons, or any custom amount.
+- **Remove money:** −1K to −1M buttons or a custom amount. "Don't go below $0" (on by default)
+  stops the balance at zero. Untick it to allow a negative balance.
+- **Set balance:** to an exact amount.
+- Shows your current balance and total earnings live.
+
+### Player
+- **Run speed multiplier**, 0.25× to 10×, with 1× / 1.5× / 2× / 3× / 5× presets.
+  Walking, running and sprinting scale together, because the game's run and sprint speeds are
+  factors on top of walk speed.
+- **Scale acceleration too** (on by default): you reach the new top speed quickly instead of
+  taking as long as you normally would.
+- Shows your walk, run and sprint speeds in m/s, next to the normal values.
+- 1× restores the game's exact original values.
+
+### Teleport
+- Your live position (X, Y, Z) and the map's playable area.
+- **Go to** any X/Z. You land on the ground at that spot.
+- **Nudge** ±X / ±Z by a distance you choose (10 m by default).
+- **Map centre** sends you to the middle of the playable area.
+- **Saved spots:** save where you're standing (optionally with a name) and go back to it later.
+  Spots are stored **per map and per game save**, and kept between sessions.
+  - In a new game that hasn't saved yet, spots belong to "this map, not saved yet". They move to
+    the save automatically the first time the game saves (manual or autosave).
+
+### Status
+
+| Feature | Status |
 |---|---|
-| **Money** | Add, remove (optionally stopping at $0) or set your balance. |
-| **Player** | Run speed multiplier (0.25× to 10×) for walking, running and sprinting, optionally scaling acceleration too. |
-| **Teleport** | Shows your position. Go to X/Z, nudge ±X/±Z, jump to the map centre. Saved spots are kept per map and per game save. |
+| Money | Tested in game |
+| Run speed multiplier | Needs in-game testing |
+| Teleport | Needs in-game testing |
+| Saved spots per map/save | Needs in-game testing |
 
-Use it single-player or as the host: in multiplayer the host owns money and positions.
-Movement features work on foot only.
+Reports, good or bad, are very welcome. See [Contributing](#contributing).
 
-## Install
+---
 
-1. Build it (below), or take a `version.dll` someone built for you.
-2. Copy `build/version.dll` next to `dirttown.exe`.
-3. Start the game. A `Mod Menu Files` folder appears next to the exe with:
-   - `mod-menu.log`: what the mod found at startup and every action it took. Check this first if something doesn't work.
-   - `mod-menu-spots.txt`: your saved teleport spots.
+## Compatibility
 
-To uninstall, delete `version.dll`. Back up `%APPDATA%\Dirt Town\` (your saves) before trying mods.
+| | |
+|---|---|
+| Game version | **Dirt Town 0.1.0**, build `32f1c090b71d` (Windows, Steam) |
+| OS | Windows 10 / 11 (64-bit) |
+| Graphics | Direct3D 12, the game's only renderer |
+| Multiplayer | Use **single-player or as the host**. As a client, the host owns money and positions and will override your changes. |
 
-## Build
+**After a game update:** the mod finds everything by byte pattern rather than fixed addresses, so
+small updates often keep working. If an update changes code the mod relies on, **only that feature
+turns itself off**: its tab says "not available" and the log says why. The game won't crash and
+the other features keep working.
 
-Cross-compiled from Linux with MinGW-w64:
+---
+
+## Installing
+
+1. **Back up your saves.** They're in `%APPDATA%\Dirt Town\`: press **Win + R**, paste that path
+   and press Enter, then copy the folder somewhere safe.
+2. Get `version.dll`, either from this repository's Releases page (if one is published) or by
+   [building it yourself](#building-from-source).
+3. Find the game folder: in Steam, right-click **Dirt Town → Manage → Browse local files**.
+4. Copy `version.dll` into that folder, next to `dirttown.exe`.
+5. Start the game, load a site, and press **Insert**.
+
+### Uninstalling
+Delete `version.dll` from the game folder. You can also delete the `Mod Menu Files` folder; it
+only holds the mod's log and your saved spots.
+
+### Is this safe?
+- Dirt Town has no anti-cheat. The mod only changes the game's memory while it runs and never
+  touches the game's files or your save files.
+- Any change the mod makes (like extra money) ends up in your save once the game saves.
+  That's the point, but it's also why you should keep a backup.
+- `version.dll` is a common way to load mods. Only use a copy you built yourself or got from a
+  source you trust: a DLL in the game folder can run any code.
+
+---
+
+## Using the menu
+
+| Key | Action |
+|---|---|
+| **Insert** or **F7** | Open / close the menu |
+
+While the menu is open it takes the mouse and keyboard, so the game doesn't react to your
+clicks and typing. Close it to play.
+
+**Tips:**
+- If the mouse seems stuck while the menu is open, open the game's own Esc menu first so it
+  releases the cursor, then open the mod menu.
+- **Teleport and run speed work on foot only.** If you're in a machine, the Teleport tab says
+  "Step out of the machine to teleport."
+- Teleports land you on the **terrain** at that X/Z. A spot saved on a bridge or on top of a pile
+  of material puts you on the ground below it.
+- Teleporting outside the playable area is refused with a message.
+- The run speed multiplier resets to 1× when you restart the game. Saved spots are kept.
+
+---
+
+## Files the mod creates
+
+Everything goes in a `Mod Menu Files` folder next to `dirttown.exe`:
+
+```
+Dirt Town\
+├── dirttown.exe
+├── version.dll              ← the mod
+└── Mod Menu Files\
+    ├── mod-menu.log         ← rewritten each launch
+    └── mod-menu-spots.txt   ← your saved teleport spots
+```
+
+### `mod-menu.log`
+What the mod found at startup and everything it did: money changes, teleports with from/to
+coordinates, speed changes, and the maps and saves it detected. **Check this first when something
+doesn't work**, and attach it to bug reports.
+
+A healthy startup looks roughly like this:
+
+```
+Dirt Town mod menu loaded
+spots: following the game's log through exe+0x...
+balance at state+0x111E8, earned at state+0x111F8 (found at exe+0x...)
+teleport: re-stand at exe+0x..., ...
+speed: walk.speed at state+0x1312C (accel +4, run +8, sprint +12)
+tick function at exe+0x...
+tick hooked
+overlay: D3D12 hooks installed
+overlay: captured the game's direct queue ...
+overlay: ready (press Insert or F7 in game)
+```
+
+### `mod-menu-spots.txt`
+Plain text, one spot per line, tab-separated:
+
+```
+# Dirt Town mod menu saved spots: site | save <TAB> name <TAB> x <TAB> z
+crossroads | <save file name>	Quarry	412.500	-88.250
+crossroads | unsaved	Spot 1	10.000	20.000
+```
+
+You can edit it by hand while the game is closed.
+
+---
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| Nothing happens when I press Insert | Is `version.dll` next to `dirttown.exe`? Is there a `Mod Menu Files` folder? If not, the DLL isn't loading. Try **F7** in case your keyboard has no Insert key. |
+| The folder and log exist, but no menu appears | Look for `overlay:` lines in the log. Other overlays that hook D3D12 (recording tools, FPS counters, sometimes the Steam overlay) can conflict; try turning them off. |
+| A tab says "not available" | The game probably updated and that feature's pattern no longer matches. The log names the pattern that failed. See [Updating the mod after a game update](#updating-the-mod-after-a-game-update). |
+| Money changes but goes back | Are you a client in multiplayer? The host's balance wins. |
+| Saved spots say "Waiting to see which map and save are loaded" | Load a save or site again. The mod learns the map and save from the game's load messages. |
+| Spots show under the wrong map or save | Please open an issue with your log. The `spots:` lines show what was detected. |
+| The game crashes with the mod installed | Remove `version.dll` and check whether it still crashes. If not, open an issue with your `mod-menu.log` and the game's own crash report. |
+
+---
+
+## Building from source
+
+The mod is plain C++17. The included `build.sh` cross-compiles it with **MinGW-w64**.
+
+### Linux (or WSL)
 
 ```sh
-git clone --recurse-submodules <this repo>
-# or, in an existing clone: git submodule update --init
-sudo apt-get install g++-mingw-w64-x86-64-posix
-bash build.sh        # -> build/version.dll
+git clone --recurse-submodules <this repository's URL>
+cd <repository folder>
+# Already cloned without submodules? Run: git submodule update --init
+
+sudo apt-get install g++-mingw-w64-x86-64-posix   # Debian / Ubuntu
+bash build.sh                                     # -> build/version.dll
 ```
+
+The output DLL is fully static (no MinGW runtime DLLs to ship). It only depends on DLLs that come
+with Windows: `d3dcompiler_47.dll`, `dxgi.dll`, `dwmapi.dll` and the usual system DLLs.
+
+### Windows (MSYS2), untested
+In an MSYS2 **MINGW64** shell with `mingw-w64-x86_64-gcc` installed, this should work:
+
+```sh
+CXX=g++ CC=gcc bash build.sh
+```
+
+This hasn't been tried yet. A report or fix is welcome.
+
+### Dependencies (git submodules)
+
+| Library | Version | Used for |
+|---|---|---|
+| [Dear ImGui](https://github.com/ocornut/imgui) | `v1.92.1-docking` | The menu UI, with the Win32 and DirectX 12 backends |
+| [MinHook](https://github.com/TsudaKageyu/minhook) | `1e2fe86` | Function hooking |
+
+---
 
 ## How it works
 
-- **Loading:** the game imports `VERSION.dll`, so Windows loads `version.dll` from the game folder
-  first. `src/proxy.cpp` forwards every export to the real System32 DLL, then the mod starts a
-  thread that installs its hooks (MinHook).
-- **Finding things:** every game address and struct offset is found by **byte signature** and
-  read out of the game's own instructions, never hard-coded. After a game update, a feature
-  whose signature no longer matches turns itself off and says so in the log; the rest keep working.
-- **Game thread:** the per-tick simulation update is hooked (`src/game.cpp`). Money, speed and
-  teleport changes are queued from the menu and applied at the start of the next tick, on the
-  game's own thread.
-- **Overlay:** `src/overlay.cpp` hooks DXGI `Present`/`ResizeBuffers` and D3D12
-  `ExecuteCommandLists` and draws Dear ImGui over the game's D3D12 swapchain.
+### 1. Getting loaded: the `version.dll` proxy
+`dirttown.exe` imports `VERSION.dll` (a standard Windows DLL). Windows looks in the program's own
+folder first, so a `version.dll` placed there is loaded instead of the system one.
 
-| File | Purpose |
+`src/proxy.cpp` exports all 17 `version.dll` functions. Each is a one-instruction jump into the
+real `System32\version.dll`, so the game works exactly as before. `DllMain` checks the process is
+`dirttown.exe` and starts a background thread that installs everything else.
+
+### 2. Finding game code: signatures, not addresses
+Nothing in the mod hard-codes a game address. Each feature searches the game's code for a
+**byte pattern** (with wildcards where addresses and offsets go), then reads the addresses and
+struct offsets **out of the matching instructions**. For example, the balance offset comes from
+the instruction the game uses when you sell material:
+
+```asm
+vaddsd xmm0, xmm0, [rbx+0x111E8]   ; balance += sale
+vmovsd [rbx+0x111E8], xmm0
+vmovsd xmm0, [rbx+0x111F8]         ; total earned
+```
+
+Every pattern must match **exactly once**, and related patterns are cross-checked against each
+other. If anything doesn't line up, that feature is disabled and the reason is logged.
+
+### 3. Changing things safely: the tick hook
+The game advances its simulation in a per-tick update function that takes the game state object
+as its first argument. The mod hooks that function (`src/game.cpp`). The menu never writes game
+memory directly: it **queues** requests ("add $10K", "teleport to X/Z"), and the hook applies them
+at the start of the next tick, on the game's own thread, before the game's own update runs. This
+avoids races with the simulation and means the mod always has a fresh state pointer.
+
+### 4. Money
+The balance is a `double` in the state object. The hook adds to, subtracts from or sets it
+directly. The game then treats the new balance like any other: the HUD, the shop's "not enough
+money" check and saving all just read it.
+
+### 5. Run speed
+The game reads `avatar.toml` into the state. The walker's target speed is:
+
+```
+target = stick input × walk.speed × max(1, walk.run or walk.sprint)
+```
+
+So the mod scales `walk.speed`, and `walk.acceleration` if you ask it to. Each tick it compares the
+field with the value it last wrote. If they differ, the game has reloaded the config (for example
+on a site load), and the mod takes the new value as the "original" before applying the
+multiplier.
+
+### 6. Teleport
+When a networked player has to be put back on the ground, the game runs a "re-stand the walker"
+routine. The mod finds that routine and pulls out the helpers it calls, then repeats the same
+steps with your target X/Z:
+
+```
+walker = FindWalker(state, machines[walker_base + local_player])
+y      = GroundHeight(state, x, z)                 // also bounds-checks the map
+PlaceWalker(walker, &state->physics, {x, y, z}, walker->height)
+BumpMoveCounter(state, walker_index)              // tells interpolation/network it was a jump
+```
+
+Moving the walker through the game's own `PlaceWalker` moves the physics body properly, instead
+of writing a position the physics would immediately overwrite.
+
+The game's own "is the player on foot?" check deliberately crashes on one inconsistent state. The
+game only calls it at safe moments, but the mod checks every tick, so it reads the same two fields
+itself, with null checks.
+
+### 7. Knowing the current map and save
+The game logs messages such as `site '<name>' loaded in …`, `save: loaded … from <file>` and
+`save: wrote <file> at tick …`. The mod hooks the `vsnprintf`-style function the game's logger
+formats with. That function has a fixed signature `(buffer, size, format, va_list)`, which avoids
+the trouble of forwarding variadic calls. After the game formats a line, the mod checks the format
+string's prefix and, for those three messages, reads the site name or save path from the finished
+text. Everything else passes straight through.
+
+### 8. Drawing the menu: D3D12 overlay
+The game renders through SDL3's GPU API on Direct3D 12. `src/overlay.cpp` creates a throwaway
+device and swapchain just to read their vtables, then hooks:
+
+| Function | vtable slot | Why |
+|---|---|---|
+| `ID3D12CommandQueue::ExecuteCommandLists` | 10 | Capture the game's direct queue |
+| `IDXGISwapChain::Present` | 8 | Draw the menu each frame |
+| `IDXGISwapChain1::Present1` | 22 | Same, for the other present path |
+| `IDXGISwapChain::ResizeBuffers` | 13 | Wait for the GPU before the game resizes |
+| `IDXGISwapChain3::ResizeBuffers1` | 39 | Same |
+
+On the first present it sets up its own descriptor heaps, command list and fence, and initialises
+Dear ImGui's Win32 and DX12 backends. It also subclasses the game window's `WndProc` for the
+hotkeys and to block game input while the menu is open. When the menu is closed, ImGui produces
+no draw data and the overlay skips all GPU work.
+
+The game has its own copy of Dear ImGui built in. The mod uses a separate copy inside the DLL, so
+the two never share state.
+
+---
+
+## Game internals reference (0.1.0)
+
+Addresses assume the exe's default image base `0x140000000`. **The mod doesn't use these numbers
+directly.** It finds them by pattern each launch. They're listed for anyone reading the code or
+porting to a new game version.
+
+### Functions
+
+| Address | What it is |
 |---|---|
-| `src/game.cpp` | Tick hook, money (balance is a `double` in the game state) |
-| `src/speed.cpp` | Scales `walk.speed` / `walk.acceleration` from `avatar.toml` in the game state |
-| `src/teleport.cpp` | Repeats the game's own "re-stand the walker" steps with a new X/Z |
-| `src/spots.cpp` | Saved spots; learns the current site and save from the game's log lines |
-| `src/menu.cpp` | The ImGui menu |
-| `src/overlay.cpp` | D3D12 overlay and input capture |
-| `src/sig.cpp` | Signature scanning |
-| `src/proxy.cpp`, `src/version.def` | `version.dll` proxy |
+| `0x1410E1050` | Per-tick simulation update: `Tick(State*)`. **Hooked.** |
+| `0x140F3E930` | "Re-stand the walker" routine. Not called; used to find the helpers below. |
+| `0x140C4C800` | `OnFoot(State*)`. Not called; it can trap, see above. |
+| `0x140C4C5F0` | `FindWalker(State*, Machine*) → Walker*` |
+| `0x140C4FB90` | `GroundHeight(State*, float x, float z) → float` (bounds-checked) |
+| `0x140428620` | `PlaceWalker(Walker*, Physics*, const double pos[4], float height)` |
+| `0x140E65F90` | `BumpMoveCounter(State*, int64 machineIndex)` (5-bit per-machine counter) |
+| `0x1418F0940` | Info logger, `printf`-style |
+| `0x141853620` | Formatter the logger uses: `(char* buf, size_t n, const char* fmt, va_list)`. **Hooked.** |
 
-Each source file's header comment lists the game code it relies on (addresses as of 0.1.0).
+### State object fields
+
+| Offset | Type | Meaning |
+|---|---|---|
+| `+0x111E8` | `double` | Balance |
+| `+0x111F8` | `double` | Total earned |
+| `+0x164D8` | `int32` | Tick counter |
+| `+0x13120` | struct | `avatar.toml` settings (below) |
+| `+0x14C60` | `std::vector<Machine*>` | Machines (begin/end at `+0x14C60` / `+0x14C68`) |
+| `+0x14B90` | `int64` | Index of the first player walker in `machines` |
+| `+0x15134` | `int32` | Local player number |
+| `+0x15070` | `int32` | Mode (`2` while playing) |
+| `+0x11DD0` | pointer | Players list |
+| `+0x4890` | struct | Physics system |
+| `+0x2B18` … `+0x2B24` | `int32` ×4 | Map rectangle in cells: x, z, width, height |
+| `+0x38DC` | `float` | Cell size in metres |
+
+### `avatar.toml` block (`state + 0x13120`)
+
+| Offset | Key |
+|---|---|
+| `+0x00` | `capsule.radius` |
+| `+0x0C` | `walk.speed` (m/s) |
+| `+0x10` | `walk.acceleration` |
+| `+0x14` | `walk.run` (factor) |
+| `+0x18` | `walk.sprint` (factor) |
+
+### Walker fields
+
+| Offset | Type | Meaning |
+|---|---|---|
+| `+0xE60` | `double[3]` | Body position x, y, z |
+| `+0xEB0` | `float` | Height passed to `PlaceWalker` |
+| `+0xF20` | `int32` | Seat; negative = on foot |
+
+### Saves and data
+- Saves live in `%APPDATA%\Dirt Town\` and start with the magic `DIGSAVE`.
+- Game data is packed in `data.pack` (magic `DIGP`) and is TOML underneath.
+
+---
+
+## Updating the mod after a game update
+
+When an update breaks a feature, the log says which pattern failed, for example:
+
+```
+teleport: place signature: 0 match(es), need exactly 1
+```
+
+To fix it:
+
+1. Open the new `dirttown.exe` in a disassembler (Ghidra, IDA, Binary Ninja, x64dbg).
+2. Find the function again. The **log strings** the game prints nearby are the quickest way in.
+   Each source file's header comment says which strings and instructions each pattern came from.
+   For example, the code that logs `"credits: %s paid %.2f at tick %d, %.2f in the account"` reads
+   the balance field, and the "re-stand the walker" routine contains
+   `"net: the walker stood again at (%.2f, %.2f)…"`.
+3. Update the pattern (keep wildcards on addresses, offsets and stack sizes) and check it matches
+   **exactly once**.
+4. Rebuild, run, and check the log reports the feature as found.
+
+---
+
+## Project layout
+
+```
+.
+├── build.sh              Build script (MinGW-w64)
+├── src/
+│   ├── main.cpp          DllMain, start-up thread
+│   ├── proxy.cpp         version.dll export forwarding
+│   ├── version.def       Export table
+│   ├── sig.cpp/.h        Signature scanning helpers
+│   ├── game.cpp/.h       Tick hook, money
+│   ├── speed.cpp/.h      Run speed multiplier
+│   ├── teleport.cpp/.h   Teleport
+│   ├── spots.cpp/.h      Saved spots, map/save detection via the game's log
+│   ├── overlay.cpp/.h    D3D12 overlay, input capture
+│   ├── menu.cpp/.h       The ImGui menu
+│   └── log.cpp/.h        mod-menu.log and the "Mod Menu Files" folder
+└── third_party/
+    ├── imgui/            Dear ImGui (submodule)
+    └── minhook/          MinHook (submodule)
+```
+
+---
+
+## Contributing
+
+Issues and pull requests are welcome, especially:
+
+- **Test reports** for the features marked "needs in-game testing", good or bad.
+- **Fixes after game updates** (new patterns).
+- Tested build steps for Windows / MSYS2.
+
+When reporting a problem, please include:
+- your game version (shown in the game's menus) and Windows version,
+- `Mod Menu Files\mod-menu.log`,
+- what you did and what happened.
+
+**Ground rules for new features:**
+- Find everything by pattern. No hard-coded addresses.
+- Change game state only from the tick hook (queue requests from the menu).
+- Fail safe: if a pattern doesn't match exactly once, disable the feature and log why.
+- Prefer calling the game's own functions over writing memory the game would overwrite.
+
+---
+
+## Credits and licenses
+
+- [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut and contributors, MIT License.
+- [MinHook](https://github.com/TsudaKageyu/minhook) by Tsuda Kageyu, BSD 2-Clause License.
+
+Their licenses are in their submodule folders.
+
+Dirt Town and its assets belong to their developers. This repository contains no game code
+or assets, only the mod's own source.
+
+**License for this project:** [MIT](LICENSE). Copyright (c) 2026 JEwaldt27.
