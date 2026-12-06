@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Cross-compiles version.dll (the mod) with MinGW-w64. Output: build/version.dll
+set -euo pipefail
+cd "$(dirname "$0")"
+CXX=${CXX:-x86_64-w64-mingw32-g++-posix}
+CC=${CC:-x86_64-w64-mingw32-gcc-posix}
+IMGUI=third_party/imgui
+MH=third_party/minhook
+mkdir -p build/obj
+
+CFLAGS="-O2 -I$IMGUI -I$IMGUI/backends -I$MH/include -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00"
+
+objs=()
+for f in $MH/src/buffer.c $MH/src/hook.c $MH/src/trampoline.c $MH/src/hde/hde64.c; do
+  o=build/obj/$(basename "$f").o; $CC $CFLAGS -c "$f" -o "$o"; objs+=("$o")
+done
+for f in $IMGUI/imgui.cpp $IMGUI/imgui_draw.cpp $IMGUI/imgui_tables.cpp $IMGUI/imgui_widgets.cpp \
+         $IMGUI/backends/imgui_impl_win32.cpp $IMGUI/backends/imgui_impl_dx12.cpp src/*.cpp; do
+  o=build/obj/$(basename "$f").o; $CXX -std=c++17 $CFLAGS -c "$f" -o "$o"; objs+=("$o")
+done
+
+$CXX -shared -o build/version.dll "${objs[@]}" src/version.def \
+  -static -static-libgcc -static-libstdc++ -s \
+  -ld3d12 -ld3dcompiler_47 -ldxgi -ldxguid -luuid -ldwmapi -limm32 -lgdi32
+echo "built build/version.dll"

@@ -1,0 +1,19 @@
+#pragma once
+#include <cstdint>
+#include <cstring>
+#include <vector>
+
+// Byte-signature scanning over dirttown.exe. Patterns are hex bytes separated by
+// spaces, with ?? as a wildcard, e.g. "48 8B 83 ?? ?? ?? ?? E8".
+
+// Every match inside the executable sections of the main module.
+std::vector<uint8_t*> SigFindAll(const char* pattern);
+// Every match inside [begin, end).
+std::vector<uint8_t*> SigFindIn(const char* pattern, uint8_t* begin, uint8_t* end);
+
+// Offset of p from the start of dirttown.exe, for logging.
+unsigned long long SigRva(const void* p);
+
+inline uint32_t SigU32(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return v; }
+// Target of a rel32 call/jump whose 4-byte displacement starts at p.
+inline uint8_t* SigRel32(uint8_t* p) { int32_t d; memcpy(&d, p, 4); return p + 4 + d; }

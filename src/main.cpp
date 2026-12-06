@@ -1,0 +1,38 @@
+#include <windows.h>
+#include <MinHook.h>
+#include "game.h"
+#include "log.h"
+#include "overlay.h"
+#include "spots.h"
+
+bool LoadRealVersionDll();
+
+static DWORD WINAPI InitThread(LPVOID)
+{
+    Log("Dirt Town mod menu loaded");
+    if (MH_Initialize() != MH_OK) {
+        Log("MinHook failed to initialise");
+        return 0;
+    }
+    SpotsInit(); // first: it must see the site load, which can follow startup quickly
+    GameInit();
+    OverlayInit();
+    return 0;
+}
+
+BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID)
+{
+    if (reason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(inst);
+        LogInit(inst);
+        if (!LoadRealVersionDll()) return FALSE;
+        // Only mod the game itself, not any other program that might load this file.
+        wchar_t exe[MAX_PATH];
+        GetModuleFileNameW(nullptr, exe, MAX_PATH);
+        const wchar_t* name = wcsrchr(exe, L'\\');
+        name = name ? name + 1 : exe;
+        if (lstrcmpiW(name, L"dirttown.exe") == 0)
+            CloseHandle(CreateThread(nullptr, 0, InitThread, nullptr, 0, nullptr));
+    }
+    return TRUE;
+}
