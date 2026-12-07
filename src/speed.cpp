@@ -12,10 +12,10 @@
 
 namespace {
 
-// run factor, then walk speed, in the walker's target-speed calculation
+// run factor in the walker's target-speed calculation (walk speed comes from the next one)
 const char* kRunSpeedSig =
     "C5 FA 10 8B ?? ?? ?? ?? C5 CA 5F C1 C4 41 18 57 E4 C5 7A 10 9B ?? ?? ?? ?? "
-    "C4 C1 78 2F E4 0F 86 ?? ?? ?? ?? C5 DA 59 AB ?? ?? ?? ??";
+    "C4 C1 78 2F E4 0F 86";
 // walk speed, then acceleration
 const char* kSpeedAccelSig =
     "C5 FA 10 8B ?? ?? ?? ?? C5 FA 10 05 ?? ?? ?? ?? C5 7A 5F E1 C5 BA 59 83 ?? ?? ?? ??";
@@ -56,7 +56,7 @@ bool SpeedInit()
         return false;
     }
     g_run_off = SigU32(rs[0] + 4);
-    g_speed_off = SigU32(rs[0] + 40);
+    g_speed_off = SigU32(sa[0] + 4);
     g_accel_off = SigU32(sa[0] + 24);
     g_sprint_off = SigU32(sp[0] + 4);
     // Sanity: both sites must read the same walk.speed, and the fields sit together.

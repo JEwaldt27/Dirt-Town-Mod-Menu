@@ -4,6 +4,7 @@
 #include "speed.h"
 #include "spots.h"
 #include "minimap.h"
+#include "waypoints.h"
 #include "imgui.h"
 #include <atomic>
 #include <cstdio>
@@ -278,6 +279,7 @@ void MenuSetupStyle(float dpi)
 
 void MenuDraw()
 {
+    WaypointsDraw();
     MinimapDraw(g_open);
     if (!g_open) return;
 
@@ -293,6 +295,7 @@ void MenuDraw()
         if (ImGui::BeginTabItem("Money")) { MoneyTab(); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Player")) { PlayerTab(); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Teleport")) { TeleportTab(); ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem("Waypoints")) { WaypointsTab(); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Map")) { MinimapSettingsUI(); ImGui::EndTabItem(); }
         ImGui::EndTabBar();
     }

@@ -36,7 +36,10 @@ struct TeleportStatus {
 };
 TeleportStatus TeleportGetStatus();
 
-void TeleportTo(double x, double z); // queued; applied on the next tick
+void TeleportTo(double x, double z);
+// The game's ground height function, or null (for other features' ground sampling).
+using GroundHeightFn = float (*)(void* state, float x, float z);
+GroundHeightFn TeleportGroundHeight(); // queued; applied on the next tick
 // Teleport beside a machine from TeleportStatus::machines (queued likewise).
 void TeleportToMachine(uintptr_t id, const std::string& name);
 // How far from a drivable vehicle to land (stations use the game's clear-spot search).

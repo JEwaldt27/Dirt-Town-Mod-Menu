@@ -4,6 +4,7 @@
 #include "overlay.h"
 #include "log.h"
 #include "menu.h"
+#include "waypoints.h"
 
 #include <windows.h>
 #include <d3d12.h>
@@ -113,6 +114,14 @@ LRESULT CALLBACK HookedWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     if (msg == WM_KEYDOWN && !(lp & (1 << 30)) && (wp == VK_INSERT || wp == VK_F7)) {
         MenuToggle();
+        return 0;
+    }
+    // F6: waypoint where you are; Shift+F6: remove the last one (F6 is free in the game's bindings).
+    if (msg == WM_KEYDOWN && !(lp & (1 << 30)) && wp == VK_F6) {
+        if (GetKeyState(VK_SHIFT) & 0x8000)
+            WaypointsRemoveLast();
+        else
+            WaypointsAddHere();
         return 0;
     }
     if (MenuIsOpen()) {

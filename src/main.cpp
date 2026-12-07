@@ -5,6 +5,8 @@
 #include "overlay.h"
 #include "spots.h"
 #include "minimap.h"
+#include "waypoints.h"
+#include "camera.h"
 
 bool LoadRealVersionDll();
 
@@ -16,8 +18,10 @@ static DWORD WINAPI InitThread(LPVOID)
         return 0;
     }
     MinimapInit();
+    WaypointsInit();
     SpotsInit(); // first: it must see the site load, which can follow startup quickly
     GameInit();
+    if (!CameraInit()) Log("camera: not found -- the waypoint hologram is off (the route still shows on the mini-map)");
     OverlayInit();
     return 0;
 }

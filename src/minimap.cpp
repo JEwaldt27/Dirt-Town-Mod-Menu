@@ -2,6 +2,7 @@
 #include "log.h"
 #include "spots.h"
 #include "teleport.h"
+#include "waypoints.h"
 #include "imgui.h"
 #include <windows.h>
 #include <algorithm>
@@ -231,6 +232,27 @@ void MinimapDraw(bool menu_open)
         if (hovered && d2 < hover_d2) hover_d2 = d2, hover_name = name, hover_machine = m;
     };
 
+    // The waypoint route.
+    {
+        WaypointsView wv = WaypointsGet();
+        const ImU32 route = IM_COL32(64, 224, 255, 230);
+        for (size_t i = 0; i + 1 < wv.points.size(); ++i)
+            dl->AddLine(ToScreen(wv.points[i].x, wv.points[i].z), ToScreen(wv.points[i + 1].x, wv.points[i + 1].z), route,
+                        2.5f);
+        if (wv.loop && wv.points.size() >= 3)
+            dl->AddLine(ToScreen(wv.points.back().x, wv.points.back().z), ToScreen(wv.points[0].x, wv.points[0].z), route,
+                        2.5f);
+        for (size_t i = 0; i < wv.points.size(); ++i) {
+            ImVec2 p = ToScreen(wv.points[i].x, wv.points[i].z);
+            dl->AddCircleFilled(p, 5.f, route);
+            dl->AddCircle(p, 5.f, IM_COL32(0, 30, 40, 255), 0, 1.5f);
+            char num[8];
+            snprintf(num, sizeof num, "%zu", i + 1);
+            dl->AddText(ImVec2(p.x + 6, p.y - 8), IM_COL32(255, 255, 255, 230), num);
+            Hover(p, "Waypoint " + std::string(num), nullptr);
+        }
+    }
+
     if (S.spots) {
         SpotsView sv = SpotsGet();
         for (auto& sp : sv.spots) {
@@ -279,9 +301,11 @@ void MinimapDraw(bool menu_open)
             if (hover_machine && can_go && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
                 TeleportToMachine(hover_machine->id, hover_machine->name);
         } else {
-            ImGui::SetTooltip("X %.1f   Z %.1f%s", wx, wz, can_go ? "\nDouble-click to teleport here" : "");
+            ImGui::SetTooltip("X %.1f   Z %.1f%s\nRight-click to add a waypoint", wx, wz,
+                              can_go ? "\nDouble-click to teleport here" : "");
             if (can_go && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) TeleportTo(wx, wz);
         }
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) WaypointsAdd(wx, wz);
         // Wheel zooms.
         float wheel = ImGui::GetIO().MouseWheel;
         if (wheel != 0.f) {

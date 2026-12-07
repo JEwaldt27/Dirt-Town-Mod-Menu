@@ -73,9 +73,10 @@ const char* kHeightArgSig = "C4 C1 7A 10 9A ?? ?? ?? ?? C5 D8 16 E2 4C 89 D1";
 const char* kPlaceSig =
     "C5 F8 77 E8 ?? ?? ?? ?? 48 63 93 ?? ?? ?? ?? 48 89 D9 48 03 93 ?? ?? ?? ?? E8 ?? ?? ?? ??";
 // Start of GroundHeight: the map rectangle (ints) and the cell size (float)
+// (registers vary between builds: x +7, cell +15, z +22, w +28, h +40)
 const char* kBoundsSig =
-    "C5 E0 57 DB 44 8B 81 ?? ?? ?? ?? C5 FA 10 A1 ?? ?? ?? ?? 44 8B 89 ?? ?? ?? ?? "
-    "8B 91 ?? ?? ?? ?? C4 C1 62 2A C0 44 8B 91 ?? ?? ?? ??";
+    "C5 ?? 57 ?? 44 8B 81 ?? ?? ?? ?? C5 FA 10 ?? ?? ?? ?? ?? 44 8B ?? ?? ?? ?? ?? "
+    "8B 91 ?? ?? ?? ?? C4 C1 ?? 2A C0 44 8B ?? ?? ?? ?? ??";
 
 // Start of OnFoot: cmp dword [rcx+MODE], 2
 const char* kOnFootModeSig = "48 83 EC 38 49 89 CA 83 B9 ?? ?? ?? ?? 02 74";
@@ -108,7 +109,6 @@ const char* kVehicleListSig =
 
 using FindSpotFn = bool (*)(void* state, void* machine, const float* extents, float* x, float* z, float* yaw);
 using FindWalkerFn = void* (*)(void* state, void* machine);
-using GroundHeightFn = float (*)(void* state, float x, float z);
 using PlaceWalkerFn = void (*)(void* walker, void* physics, const double* pos, float height);
 using BumpFn = void (*)(void* state, long long index);
 
@@ -505,6 +505,8 @@ TeleportStatus TeleportGetStatus()
     st.heading_valid = g_heading_valid;
     return st;
 }
+
+GroundHeightFn TeleportGroundHeight() { return g_found ? G.ground_height : nullptr; }
 
 void TeleportTo(double x, double z)
 {

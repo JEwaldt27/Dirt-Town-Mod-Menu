@@ -30,3 +30,11 @@ SpotsView SpotsGet();
 void SpotsAdd(const std::string& name, double x, double z);
 void SpotsRemove(size_t index);
 void SpotsRename(size_t index, const std::string& name);
+
+// The key for the map and save being played ("<site> | <save or 'unsaved'>"), or false
+// if no site has loaded yet. Other per-map features (waypoints) file their data under it.
+bool SpotsCurrentKey(std::string& key);
+
+// Called (under the spots lock: keep it short, don't call back in) when a fresh run's
+// first save moves "<site> | unsaved" to "<site> | <save>", so others can follow.
+void SpotsOnKeyMoved(void (*fn)(const std::string& from, const std::string& to));

@@ -26,6 +26,8 @@ bool g_known = false;
 std::string g_site, g_save;      // g_save is the full path as the game logged it
 ULONGLONG g_save_loaded_ms = 0;  // when "save: loaded" was last seen
 
+void (*g_on_key_moved)(const std::string&, const std::string&) = nullptr;
+
 constexpr ULONGLONG kLoadWindowMs = 120000; // a save load and its site load belong together
 
 std::string BaseName(const std::string& path)
@@ -109,6 +111,7 @@ void OnSaveWritten(const std::string& path)
     if (!g_known || path == g_save) return;
     // First save of a fresh run, or saved under a new name: bring the spots along.
     std::string from = Key(g_site, g_save), to = Key(g_site, path);
+    if (g_on_key_moved) g_on_key_moved(from, to);
     auto it = g_all.find(from);
     if (it != g_all.end() && !it->second.empty()) {
         auto& dst = g_all[to];
@@ -168,6 +171,20 @@ bool SpotsInit()
         return false;
     }
     Log("spots: following the game's log through exe+0x%llX", SigRva(fmt));
+    return true;
+}
+
+void SpotsOnKeyMoved(void (*fn)(const std::string& from, const std::string& to))
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_on_key_moved = fn;
+}
+
+bool SpotsCurrentKey(std::string& key)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_known) return false;
+    key = Key(g_site, g_save);
     return true;
 }
 

@@ -7,6 +7,8 @@ An in-game mod menu for **Dirt Town**. Press **Insert** (or **F7**) in game to o
 - **Teleport:** go anywhere on the map on foot, jump straight to any machine, and save spots per
   map and per save.
 - **Mini-map:** terrain, you, machines and saved spots in a corner of the screen.
+- **Waypoints:** drop a route with **F6** and follow a hologram laid along the ground between the
+  points.
 
 It is a single `version.dll` that you drop next to the game's exe. It doesn't modify any game
 files, and you uninstall it by deleting that DLL.
@@ -82,9 +84,28 @@ files, and you uninstall it by deleting that DLL.
   there (or beside a machine), and use the **mouse wheel** to zoom. With the menu closed the map
   ignores the mouse, so it never gets in the way.
 
+### Waypoints
+- **Place them as you go:** **F6** drops a waypoint where you are, on foot or driving;
+  **Shift+F6** removes the last one. A short message confirms each. You can also right-click the
+  mini-map while the mod menu is open.
+- **The hologram** in the world:
+  - a see-through ribbon lying on the ground between the waypoints, following the terrain;
+  - glowing edges, a shimmer, and arrows flowing along it in the direction of the route;
+  - a pulsing beam of light over each waypoint, a ring on the ground, and a label with its number and
+    your distance to it.
+  - It keeps up with digging: the path is re-sampled against the ground every few seconds.
+- **On the mini-map:** the route as numbered points joined by a line.
+- **The Waypoints tab:** the list of waypoints, with **Go** (teleport there), **▲ / ▼** to reorder and
+  **X** to delete; add at your position, remove the last, clear all (asks first); and **loop back
+  to the first**, which closes the route.
+- **Hologram look:** colour, ribbon width, beam height, draw distance, and arrows and labels on or off.
+- Routes are kept **per map and per game save**, like saved spots, and follow a new game's spots onto
+  its save file the first time it saves.
+
 ### Status
 
-All features have been tested and work in Dirt Town 0.1.0 (build `32f1c090b71d`).
+All features have been tested and work in Dirt Town 0.1.0, build `9b728dc85f75` (the update of
+2026-12-07).
 
 | Feature | Status |
 |---|---|
@@ -94,6 +115,7 @@ All features have been tested and work in Dirt Town 0.1.0 (build `32f1c090b71d`)
 | Saved spots per map/save | ✅ Working |
 | Teleport to machine | ✅ Working |
 | Mini-map | ✅ Working |
+| Waypoints and hologram | ✅ Working |
 
 Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#contributing).
 
@@ -103,7 +125,7 @@ Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#con
 
 | | |
 |---|---|
-| Game version | **Dirt Town 0.1.0**, build `32f1c090b71d` (Windows, Steam) |
+| Game version | **Dirt Town 0.1.0**, build `9b728dc85f75` (Windows, Steam, updated 2026-12-07). For the earlier build `32f1c090b71d`, use release v1.2.0. |
 | OS | Windows 10 / 11 (64-bit) |
 | Graphics | Direct3D 12, the game's only renderer |
 | Multiplayer | Use **single-player or as the host**. As a client, the host owns money and positions and will override your changes. |
@@ -112,6 +134,9 @@ Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#con
 small updates often keep working. If an update changes code the mod relies on, **only that feature
 turns itself off**: its tab says "not available" and the log says why. The game won't crash and
 the other features keep working.
+
+The game's version string doesn't always change with an update (the 2026-12-07 update still says
+0.1.0), so check the build ID in the log, or simply whether the tabs say "not available".
 
 ---
 
@@ -144,6 +169,8 @@ only holds the mod's log and your saved spots.
 | Key | Action |
 |---|---|
 | **Insert** or **F7** | Open / close the menu |
+| **F6** | Place a waypoint where you are |
+| **Shift+F6** | Remove the last waypoint |
 
 While the menu is open it takes the mouse and keyboard, so the game doesn't react to your
 clicks and typing. Close it to play.
@@ -159,6 +186,10 @@ clicks and typing. Close it to play.
 - Teleporting beside a drivable machine doesn't check for obstacles. If you land somewhere
   awkward, raise **Distance from vehicle** and try again.
 - The run speed multiplier resets to 1× when you restart the game. Saved spots are kept.
+- The waypoint hologram is drawn **on top of everything**: the overlay can't tell what's in front
+  of what, so you see the route through hills and machines.
+- F6 was chosen because the game binds nothing to it. F7 also opens the game's developer replay
+  key (`dev.replay`); use Insert if that gets in the way.
 
 ---
 
@@ -174,7 +205,8 @@ Dirt Town\
     ├── mod-menu.log         ← rewritten each launch
     ├── mod-menu.prev.log    ← the previous launch's log (kept so a crash's log survives)
     ├── mod-menu-spots.txt   ← your saved teleport spots
-    └── mod-menu-settings.ini ← mini-map settings
+    ├── mod-menu-waypoints.txt ← your waypoint routes
+    └── mod-menu-settings.ini ← mini-map and waypoint settings
 ```
 
 ### `mod-menu.log`
@@ -209,9 +241,19 @@ crossroads | unsaved	Spot 1	10.000	20.000
 
 You can edit it by hand while the game is closed.
 
+### `mod-menu-waypoints.txt`
+One waypoint per line, tab-separated, in route order:
+
+```
+# Dirt Town mod menu waypoints, in route order: site | save <TAB> x <TAB> z
+Valley | <save file name>	202.420	121.360
+Valley | <save file name>	116.210	158.670
+```
+
 ### `mod-menu-settings.ini`
 The mini-map's settings (`enabled`, `size`, `range`, `corner`, `opacity`, `machines`, `spots`)
-under a `[minimap]` section. Delete it to go back to the defaults.
+under `[minimap]`, and the hologram's (`show`, `loop`, `chevrons`, `labels`, `width`, `beam`,
+`distance`, `red`, `green`, `blue`) under `[waypoints]`. Delete it to go back to the defaults.
 
 ---
 
@@ -222,6 +264,9 @@ under a `[minimap]` section. Delete it to go back to the defaults.
 | Nothing happens when I press Insert | Is `version.dll` next to `dirttown.exe`? Is there a `Mod Menu Files` folder? If not, the DLL isn't loading. Try **F7** in case your keyboard has no Insert key. |
 | The folder and log exist, but no menu appears | Look for `overlay:` lines in the log. Other overlays that hook D3D12 (recording tools, FPS counters, sometimes the Steam overlay) can conflict; try turning them off. |
 | A tab says "not available" | The game probably updated and that feature's pattern no longer matches. The log names the pattern that failed. See [Updating the mod after a game update](#updating-the-mod-after-a-game-update). |
+| Every tab says "not available" | The game updated. Every feature hangs off the tick hook, so when its pattern breaks they all switch off together. Check for a mod update; the log names what failed. |
+| F6 says "can't tell where you are" | Same cause: the tick hook isn't running (see the line above). |
+| Waypoints show on the mini-map but not in the world | Look for `camera:` lines in the log. You need `play camera ok`, then `play client at …` once you're in a site. |
 | Money changes but goes back | Are you a client in multiplayer? The host's balance wins. |
 | Saved spots say "Waiting to see which map and save are loaded" | Load a save or site again. The mod learns the map and save from the game's load messages. |
 | Spots show under the wrong map or save | Please open an issue with your log. The `spots:` lines show what was detected. |
@@ -369,7 +414,27 @@ text. Everything else passes straight through.
   zoomed far out, so it's never more than about 128 × 128 of them) and the markers on top.
   The view is top-down with +X to the right and +Z down the screen.
 
-### 9. Drawing the menu: D3D12 overlay
+### 9. Waypoints and the hologram
+**Drawing in the world** needs the game's camera. The overlay only draws 2D, so every 3D point is
+turned into a screen position by the game's own `WorldToScreen(camera, pos, width, height, out)`,
+the same function it uses for labels over the world. The hologram therefore lines up exactly with
+the picture.
+
+**Finding the camera.** The play loop keeps its client object on its own stack for as long as you
+play, and the camera inside it (`client+0x34A80`). The mod hooks the client's constructor and keeps
+the pointer only when the constructor returns into the play loop. The constructor is shared with the
+level editor, which keeps a camera of its own: that one (`client+0x1AE80`, its frame function's
+11th argument) is used while the editor is drawing. The camera offset is read from the play loop's
+own set-up code and checked against the near and far planes (0.3 m and 2000 m) the game stores
+at `camera+0x30`.
+
+**The path.** On the game thread, every few seconds and whenever the route changes, each segment is
+sampled every metre with the game's ground-height function (fewer samples on very long routes, at
+most 20,000). Each frame the overlay projects the left and right edges of the ribbon at each
+sample, fills the quads between them, and adds the arrows, beams, rings and labels. Anything
+behind the camera or beyond the draw distance is skipped.
+
+### 10. Drawing the menu: D3D12 overlay
 The game renders through SDL3's GPU API on Direct3D 12. `src/overlay.cpp` creates a throwaway
 device and swapchain just to read their vtables, then hooks:
 
@@ -391,47 +456,62 @@ the two never share state.
 
 ---
 
-## Game internals reference (0.1.0)
+## Game internals reference (0.1.0, build 9b728dc85f75)
 
 Addresses assume the exe's default image base `0x140000000`. **The mod doesn't use these numbers
 directly.** It finds them by pattern each launch. They're listed for anyone reading the code or
-porting to a new game version.
+porting to a new game version. Many state offsets moved by about `+0x580` in this update; the
+previous build's values are in the git history of this file.
 
 ### Functions
 
 | Address | What it is |
 |---|---|
-| `0x1410E1050` | Per-tick simulation update: `Tick(State*)`. **Hooked.** |
-| `0x140F3E930` | "Re-stand the walker" routine. Not called; used to find the helpers below. |
-| `0x140C4C800` | `OnFoot(State*)`. Not called; it can trap, see above. |
-| `0x140C4C5F0` | `FindWalker(State*, Machine*) → Walker*` |
-| `0x140C4FB90` | `GroundHeight(State*, float x, float z) → float` (bounds-checked) |
-| `0x140428620` | `PlaceWalker(Walker*, Physics*, const double pos[4], float height)` |
-| `0x140E65F90` | `BumpMoveCounter(State*, int64 machineIndex)` (5-bit per-machine counter) |
-| `0x1418F0940` | Info logger, `printf`-style |
-| `0x141853620` | Formatter the logger uses: `(char* buf, size_t n, const char* fmt, va_list)`. **Hooked.** |
+| `0x14113F520` | Per-tick simulation update: `Tick(State*)`. **Hooked.** |
+| `0x140F98300` | "Re-stand the walker" routine. Not called; used to find the helpers below. |
+| `0x140C94740` | `OnFoot(State*)`. Not called; it can trap, see above. |
+| `0x140C94530` | `FindWalker(State*, Machine*) → Walker*` |
+| `0x140C97BB0` | `GroundHeight(State*, float x, float z) → float` (bounds-checked) |
+| `0x14044AAE0` | `PlaceWalker(Walker*, Physics*, const double pos[4], float height)` |
+| `0x140EBEE50` | `BumpMoveCounter(State*, int64 machineIndex)` (5-bit per-machine counter) |
+| `0x141965380` | Info logger, `printf`-style |
+| `0x1418C69A0` | Formatter the logger uses: `(char* buf, size_t n, const char* fmt, va_list)`. **Hooked.** |
+| `0x140CC7DC0` | `FindSpotBeside(State*, Vehicle*, const float extents[4], float* x, float* z, float* yaw)`, stations only |
+| `0x1407EB510` | `WorldToScreen(Camera*, const double pos[4], float w, float h, float out[2]) → bool` |
+| `0x140F43EE0` | Client constructor (play loop and editor). **Hooked** to catch the play client. |
+| `0x14083EB20` | Level editor frame function. **Hooked** for the editor's camera. |
 
 ### State object fields
 
 | Offset | Type | Meaning |
 |---|---|---|
-| `+0x111E8` | `double` | Balance |
-| `+0x111F8` | `double` | Total earned |
-| `+0x164D8` | `int32` | Tick counter |
-| `+0x13120` | struct | `avatar.toml` settings (below) |
-| `+0x14C60` | `std::vector<Machine*>` | Machines (begin/end at `+0x14C60` / `+0x14C68`) |
-| `+0x14B90` | `int64` | Index of the first player walker in `machines` |
-| `+0x15134` | `int32` | Local player number |
-| `+0x15070` | `int32` | Mode (`2` while playing) |
-| `+0x1506C` | `int32` | Index in `machines` of the machine the local player controls |
-| `+0x119C8` | pointer to `std::vector<Vehicle*>` | Drivable vehicles (checked before you get in) |
-| `+0x118B8` | pointer to `std::vector<Vehicle*>` | Stations (searched when respawning at the forward station) |
-| `+0x11DD0` | pointer | Players list |
-| `+0x4890` | struct | Physics system |
+| `+0x113A8` | `double` | Balance |
+| `+0x113B8` | `double` | Total earned |
+| `+0x16B28` | `uint8` | Flag the tick and its caller both read first |
+| `+0x13360` | struct | `avatar.toml` settings (below) |
+| `+0x14EE0` | `std::vector<Machine*>` | Machines (begin/end at `+0x14EE0` / `+0x14EE8`) |
+| `+0x14E10` | `int64` | Index of the first player walker in `machines` |
+| `+0x153B4` | `int32` | Local player number |
+| `+0x152F0` | `int32` | Mode (`2` while playing) |
+| `+0x152EC` | `int32` | Index in `machines` of the machine the local player controls |
+| `+0x11BD0` | pointer to `std::vector<Vehicle*>` | Drivable vehicles (checked before you get in) |
+| `+0x11A90` | pointer to `std::vector<Vehicle*>` | Stations (searched when respawning at the forward station) |
+| `+0x12010` | pointer | Players list |
+| `+0x48C0` | struct | Physics system |
 | `+0x2B18` … `+0x2B24` | `int32` ×4 | Map rectangle in cells: x, z, width, height |
-| `+0x38DC` | `float` | Cell size in metres |
+| `+0x38FC` | `float` | Cell size in metres |
 
-### `avatar.toml` block (`state + 0x13120`)
+### Machine and camera fields
+
+| Where | Type | Meaning |
+|---|---|---|
+| machine `+0x08` | `std::string` | Name |
+| machine vtable `+0xB0` | function | `GetPosition(double out[4], Machine*)`, safe for every machine type |
+| vehicle `+0x1160` | `double[3]` | Position, as `FindSpotBeside` reads it |
+| play client `+0x34A80` | camera | Position `double[3]`, then yaw, pitch, fov…; near/far at `+0x30` |
+| editor client `+0x1AE80` | camera | Same layout |
+
+### `avatar.toml` block (`state + 0x13360`)
 
 | Offset | Key |
 |---|---|
@@ -445,9 +525,9 @@ porting to a new game version.
 
 | Offset | Type | Meaning |
 |---|---|---|
-| `+0xE60` | `double[3]` | Body position x, y, z |
-| `+0xEB0` | `float` | Height passed to `PlaceWalker` |
-| `+0xF20` | `int32` | Seat; negative = on foot |
+| `+0xE80` | `double[3]` | Body position x, y, z |
+| `+0xED0` | `float` | Height passed to `PlaceWalker` |
+| `+0xF40` | `int32` | Seat; negative = on foot |
 
 ### Saves and data
 - Saves live in `%APPDATA%\Dirt Town\` and start with the magic `DIGSAVE`.
@@ -475,6 +555,17 @@ To fix it:
    **exactly once**.
 4. Rebuild, run, and check the log reports the feature as found.
 
+Lessons from the 2026-12-07 update, which broke five patterns:
+- **A function's own start changes more often than the code that calls it.** The tick's prologue
+  lost a saved register, while its caller stayed byte-for-byte the same. The mod now finds the tick
+  through the call, then checks the target.
+- **Register choices move around.** Patterns now wildcard register bytes where only the offsets
+  matter.
+- **Keep patterns short around the bytes you need.** The compiler inserted one instruction into the
+  middle of the old run-speed pattern.
+- **Check you hooked the right thing.** A function that looks right can belong to the level editor.
+  Its strings give it away.
+
 ---
 
 ## Project layout
@@ -492,6 +583,8 @@ To fix it:
 │   ├── teleport.cpp/.h   Teleport, teleport to machine, where the player is
 │   ├── spots.cpp/.h      Saved spots, map/save detection via the game's log
 │   ├── minimap.cpp/.h    Mini-map: terrain sampling, drawing, settings
+│   ├── waypoints.cpp/.h  Waypoint routes, the hologram, the Waypoints tab
+│   ├── camera.cpp/.h     The game's camera and world-to-screen, for drawing in 3D
 │   ├── overlay.cpp/.h    D3D12 overlay, input capture
 │   ├── menu.cpp/.h       The ImGui menu
 │   └── log.cpp/.h        mod-menu.log and the "Mod Menu Files" folder

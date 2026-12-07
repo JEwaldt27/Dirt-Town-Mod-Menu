@@ -16,6 +16,7 @@
 #include "sig.h"
 #include "teleport.h"
 #include "speed.h"
+#include "waypoints.h"
 #include <windows.h>
 #include <MinHook.h>
 #include <atomic>
@@ -26,12 +27,16 @@
 
 namespace {
 
-// Start of the per-tick update: its prologue, then  movzx eax, byte [rcx+X] ; mov rbx, rcx
-const char* kTickSig =
-    "41 57 41 56 41 55 41 54 55 57 56 53 48 81 EC ?? ?? ?? ?? "
-    "C5 F8 11 B4 24 ?? ?? ?? ?? C5 F8 11 BC 24 ?? ?? ?? ?? "
-    "C5 78 11 84 24 ?? ?? ?? ?? C5 78 11 8C 24 ?? ?? ?? ?? "
-    "C5 78 11 94 24 ?? ?? ?? ?? 0F B6 81 ?? ?? ?? ?? 48 89 CB";
+// The per-tick update, found through its caller (the same bytes in builds 32f1c090b71d
+// and 9b728dc85f75, while the tick's own prologue changed):
+//   mov rax,[rcx+8]; movzx edx, byte [rax+X]; mov [rsp+0x27],dl; call ..;
+//   mov rcx,[rsi+8]; mov rdi,rax; call TICK  (rel32 at +28)
+const char* kTickCallSig =
+    "48 8B 41 08 0F B6 90 ?? ?? ?? ?? 88 54 24 27 E8 ?? ?? ?? ?? 48 8B 4E 08 48 89 C7 E8 ?? ?? ?? ??";
+// The tick itself starts with eight pushes and a frame, and reads the same byte [rcx+X]
+// as its caller: movzx eax, byte [rcx+X]; mov rbx, rcx
+const char* kTickPrologueSig = "41 57 41 56 41 55 41 54 55 57 56 53 48 81 EC";
+const char* kTickFlagSig = "0F B6 81 ?? ?? ?? ?? 48 89 CB";
 
 // The sale: vaddsd xmm0,xmm0,[rbx+BAL] ; vmovsd [rbx+BAL],xmm0 ; vmovsd xmm0,[rbx+EARNED]
 const char* kSaleSig =
@@ -92,6 +97,7 @@ void HookedTick(void* state, void* a2, void* a3, void* a4)
     if (state) {
         // Each has its own lock; all run before the game's tick, like the money edits.
         TeleportOnTick(state);
+        WaypointsTick(state, TeleportGroundHeight());
         SpeedOnTick(state);
     }
     g_orig_tick(state, a2, a3, a4);
@@ -120,16 +126,22 @@ bool GameInit()
     bool speed_ok = SpeedInit();
     if (!g_money_ok && !teleport_ok && !speed_ok) return false; // nothing would use the hook
 
-    auto tick = SigFindAll(kTickSig);
-    if (tick.size() != 1) {
+    auto calls = SigFindAll(kTickCallSig);
+    if (calls.size() != 1) {
         Log("tick signature: %zu match(es), need exactly 1 -- game updated? money, teleport and speed disabled",
-            tick.size());
+            calls.size());
         return false;
     }
-    Log("tick function at exe+0x%llX", SigRva(tick[0]));
+    uint8_t* tick = SigRel32(calls[0] + 28);
+    auto flag = SigFindIn(kTickFlagSig, tick, tick + 0x60);
+    if (SigFindIn(kTickPrologueSig, tick, tick + 15).size() != 1 || flag.size() != 1 ||
+        SigU32(flag[0] + 3) != SigU32(calls[0] + 7)) {
+        Log("tick function at exe+0x%llX looks different -- money, teleport and speed disabled", SigRva(tick));
+        return false;
+    }
+    Log("tick function at exe+0x%llX", SigRva(tick));
 
-    if (MH_CreateHook(tick[0], (void*)&HookedTick, (void**)&g_orig_tick) != MH_OK ||
-        MH_EnableHook(tick[0]) != MH_OK) {
+    if (MH_CreateHook(tick, (void*)&HookedTick, (void**)&g_orig_tick) != MH_OK || MH_EnableHook(tick) != MH_OK) {
         Log("could not hook the tick function");
         return false;
     }
