@@ -6,6 +6,7 @@ An in-game mod menu for **Dirt Town**. Press **Insert** (or **F7**) in game to o
 - **Player:** run speed multiplier, from 0.25× to 10×.
 - **Teleport:** go anywhere on the map on foot, jump straight to any machine, and save spots per
   map and per save.
+- **Mini-map:** terrain, you, machines and saved spots in a corner of the screen.
 
 It is a single `version.dll` that you drop next to the game's exe. It doesn't modify any game
 files, and you uninstall it by deleting that DLL.
@@ -67,6 +68,20 @@ files, and you uninstall it by deleting that DLL.
   - For drivable machines you land a set distance away, on the side facing you. The
     **Distance from vehicle** slider sets it (1–30 m, 4 m by default); raise it for big machines.
 
+### Map
+- **Mini-map** in a corner of the screen, turned on and off in the **Map** tab.
+  - **Terrain** round you, shaded by height with hill-shading, so slopes, pits and piles stand out.
+    It refreshes continuously, so your digging shows up within a few seconds.
+  - **You:** a white arrow pointing the way you're moving (a dot when standing still). It follows
+    whatever you control, on foot or driving.
+  - **Machines** (yellow), **stations** (orange), **saved spots** (blue) and the **edge of the
+    map** (red).
+- Settings: size, zoom range (20–1000 m), opacity, corner, and which markers to show. They're
+  remembered between launches.
+- With the mod menu open: **hover** the map for names and coordinates, **double-click** to teleport
+  there (or beside a machine), and use the **mouse wheel** to zoom. With the menu closed the map
+  ignores the mouse, so it never gets in the way.
+
 ### Status
 
 All features have been tested and work in Dirt Town 0.1.0 (build `32f1c090b71d`).
@@ -78,6 +93,7 @@ All features have been tested and work in Dirt Town 0.1.0 (build `32f1c090b71d`)
 | Teleport | ✅ Working |
 | Saved spots per map/save | ✅ Working |
 | Teleport to machine | ✅ Working |
+| Mini-map | ✅ Working |
 
 Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#contributing).
 
@@ -157,7 +173,8 @@ Dirt Town\
 └── Mod Menu Files\
     ├── mod-menu.log         ← rewritten each launch
     ├── mod-menu.prev.log    ← the previous launch's log (kept so a crash's log survives)
-    └── mod-menu-spots.txt   ← your saved teleport spots
+    ├── mod-menu-spots.txt   ← your saved teleport spots
+    └── mod-menu-settings.ini ← mini-map settings
 ```
 
 ### `mod-menu.log`
@@ -191,6 +208,10 @@ crossroads | unsaved	Spot 1	10.000	20.000
 ```
 
 You can edit it by hand while the game is closed.
+
+### `mod-menu-settings.ini`
+The mini-map's settings (`enabled`, `size`, `range`, `corner`, `opacity`, `machines`, `spots`)
+under a `[minimap]` section. Delete it to go back to the defaults.
 
 ---
 
@@ -334,7 +355,21 @@ the trouble of forwarding variadic calls. After the game formats a line, the mod
 string's prefix and, for those three messages, reads the site name or save path from the finished
 text. Everything else passes straight through.
 
-### 8. Drawing the menu: D3D12 overlay
+### 8. Mini-map
+- **Where you are:** the game's "is the player on foot?" check reads `state+0x1506C`, the index in
+  `machines` of the machine the local player controls: the walker on foot, or the vehicle while
+  driving. The mini-map takes that machine's position from the virtual position getter, so it
+  follows you either way. The direction of the arrow comes from your recent movement.
+- **Terrain:** a grid over the playable area (cells of at least 2 m, at most 256 per side) is
+  filled by calling the game's own ground-height function, 384 cells per tick on the game thread,
+  in a loop that never stops. A full pass takes a few seconds, and digging shows up on the next pass.
+  Each pass's lowest and highest points set the colour scale. The slope towards a light in the
+  north-west adds the shading.
+- **Drawing:** a borderless ImGui window, with the terrain drawn as filled rectangles (merged when
+  zoomed far out, so it's never more than about 128 × 128 of them) and the markers on top.
+  The view is top-down with +X to the right and +Z down the screen.
+
+### 9. Drawing the menu: D3D12 overlay
 The game renders through SDL3's GPU API on Direct3D 12. `src/overlay.cpp` creates a throwaway
 device and swapchain just to read their vtables, then hooks:
 
@@ -388,6 +423,9 @@ porting to a new game version.
 | `+0x14B90` | `int64` | Index of the first player walker in `machines` |
 | `+0x15134` | `int32` | Local player number |
 | `+0x15070` | `int32` | Mode (`2` while playing) |
+| `+0x1506C` | `int32` | Index in `machines` of the machine the local player controls |
+| `+0x119C8` | pointer to `std::vector<Vehicle*>` | Drivable vehicles (checked before you get in) |
+| `+0x118B8` | pointer to `std::vector<Vehicle*>` | Stations (searched when respawning at the forward station) |
 | `+0x11DD0` | pointer | Players list |
 | `+0x4890` | struct | Physics system |
 | `+0x2B18` … `+0x2B24` | `int32` ×4 | Map rectangle in cells: x, z, width, height |
@@ -451,8 +489,9 @@ To fix it:
 │   ├── sig.cpp/.h        Signature scanning helpers
 │   ├── game.cpp/.h       Tick hook, money
 │   ├── speed.cpp/.h      Run speed multiplier
-│   ├── teleport.cpp/.h   Teleport
+│   ├── teleport.cpp/.h   Teleport, teleport to machine, where the player is
 │   ├── spots.cpp/.h      Saved spots, map/save detection via the game's log
+│   ├── minimap.cpp/.h    Mini-map: terrain sampling, drawing, settings
 │   ├── overlay.cpp/.h    D3D12 overlay, input capture
 │   ├── menu.cpp/.h       The ImGui menu
 │   └── log.cpp/.h        mod-menu.log and the "Mod Menu Files" folder

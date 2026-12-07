@@ -14,6 +14,7 @@ struct TeleportMachine {
     uintptr_t id;     // the vehicle object (stable while it exists)
     std::string name; // the game's name for it
     double x, z;
+    bool station;     // forward station, crusher... (the game finds a clear spot beside these)
 };
 
 struct TeleportStatus {
@@ -26,6 +27,12 @@ struct TeleportStatus {
     bool machines_available;               // teleport-to-machine found
     std::vector<TeleportMachine> machines; // refreshed a few times a second
     float machine_distance;                // m from a drivable vehicle
+    // The local player for the mini-map: whatever they control (walker or vehicle).
+    bool you_valid;
+    double you_x, you_z;
+    uintptr_t you_id;    // the controlled machine (skip its own marker)
+    float heading;       // radians, atan2(dz, dx) of recent movement
+    bool heading_valid;
 };
 TeleportStatus TeleportGetStatus();
 

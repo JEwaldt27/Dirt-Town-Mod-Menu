@@ -4,6 +4,7 @@
 #include "log.h"
 #include "overlay.h"
 #include "spots.h"
+#include "minimap.h"
 
 bool LoadRealVersionDll();
 
@@ -14,6 +15,7 @@ static DWORD WINAPI InitThread(LPVOID)
         Log("MinHook failed to initialise");
         return 0;
     }
+    MinimapInit();
     SpotsInit(); // first: it must see the site load, which can follow startup quickly
     GameInit();
     OverlayInit();

@@ -37,6 +37,7 @@
 // distance from it, on the side facing the player.
 #include "teleport.h"
 #include "log.h"
+#include "minimap.h"
 #include "sig.h"
 #include <windows.h>
 #include <algorithm>
@@ -80,6 +81,9 @@ const char* kBoundsSig =
 const char* kOnFootModeSig = "48 83 EC 38 49 89 CA 83 B9 ?? ?? ?? ?? 02 74";
 // End of OnFoot: mov eax, [rax+SEAT] ; shr eax, 31  (seat < 0 means on foot)
 const char* kOnFootSeatSig = "8B 80 ?? ?? ?? ?? C1 E8 1F 48 83 C4 38 C3";
+// Inside OnFoot: mov eax, [rcx+CONTROLLED] ; test eax, eax ; js  -- the index in
+// state->machines of the machine the local player controls (the walker, or a vehicle)
+const char* kControlledSig = "8B 81 ?? ?? ?? ?? 85 C0 78";
 
 // FindSpotBeside's prologue, up to its use of the target machine and the out pointers
 const char* kSpotSig =
@@ -118,6 +122,7 @@ struct Game {
     uint32_t vehicles;     // state offset of the pointer to the station list
     uint32_t drivable;     // state offset of the pointer to the drivable-vehicle list
     uint32_t get_pos_slot; // vtable byte offset of a machine's position getter
+    uint32_t controlled;   // state offset of the controlled machine's index (0 if not found)
     uint32_t mode, seat; // play mode (2 = playing) and the walker's seat (negative = on foot)
     uint32_t players, machines, local_player, walker_base, physics, pos, height;
     uint32_t map_x, map_z, map_w, map_h, cell;
@@ -132,6 +137,12 @@ double g_target_x = 0, g_target_z = 0;
 bool g_pending_machine = false;
 uintptr_t g_target_id = 0;
 std::string g_target_name;
+// Where the local player is for the mini-map: the controlled machine (walker or vehicle).
+bool g_you_valid = false;
+double g_you_x = 0, g_you_z = 0, g_head_x = 0, g_head_z = 0;
+float g_heading = 0;
+bool g_heading_valid = false;
+uintptr_t g_you_id = 0;
 float g_machine_dist = 4.0f; // m from a drivable vehicle's centre
 std::vector<TeleportMachine> g_machines;
 int g_machine_scan = 0;
@@ -256,8 +267,40 @@ void ScanMachines(void* state, std::vector<TeleportMachine>& out)
         if (G.find_walker(state, m)) continue; // never list players
         double x, z;
         if (!MachinePos(m, x, z)) continue;
-        out.push_back({ (uintptr_t)m, MachineName(m), x, z });
+        out.push_back({ (uintptr_t)m, MachineName(m), x, z, IsStation(state, m) });
     }
+}
+
+// Track the local player's position (whatever they control) and heading for the mini-map.
+void UpdateYou(void* state, void* walker)
+{
+    double x = 0, z = 0;
+    bool ok = false;
+    g_you_id = 0;
+    if (G.controlled && G.get_pos_slot) {
+        auto* begin = *(void***)At(state, G.machines);
+        auto* end = *(void***)At(state, G.machines + 8);
+        long long i = *(int*)At(state, G.controlled);
+        if (begin && i >= 0 && i < end - begin && begin[i] && MachinePos(begin[i], x, z)) {
+            ok = true;
+            g_you_id = (uintptr_t)begin[i];
+        }
+    }
+    if (!ok && walker && OnFoot(state, walker)) { // fallback: the walker's own position
+        const double* p = (const double*)((uint8_t*)walker + G.pos);
+        x = p[0], z = p[2], ok = std::isfinite(x) && std::isfinite(z);
+    }
+    if (!ok) { g_you_valid = false; return; }
+    if (!g_you_valid || std::hypot(x - g_head_x, z - g_head_z) > 20.0) { // fresh start or a teleport
+        g_head_x = x, g_head_z = z;
+        g_heading_valid = false;
+    } else if (std::hypot(x - g_head_x, z - g_head_z) > 0.3) { // moved enough to tell a direction
+        g_heading = (float)std::atan2(z - g_head_z, x - g_head_x);
+        g_heading_valid = true;
+        g_head_x = x, g_head_z = z;
+    }
+    g_you_x = x, g_you_z = z;
+    g_you_valid = true;
 }
 
 // Put the local walker at (x, z) on the ground. Caller holds g_mutex and has checked on foot.
@@ -334,6 +377,7 @@ bool TeleportInit()
     uint8_t* of_mode = One("on-foot mode", SigFindIn(kOnFootModeSig, of, of + 32));
     uint8_t* of_seat = One("on-foot seat", SigFindIn(kOnFootSeatSig, of, of + 0x160));
     if (!of_mode || !of_seat) return false;
+    if (uint8_t* c = One("controlled machine", SigFindIn(kControlledSig, of, of + 48))) G.controlled = SigU32(c + 2);
     G.mode = SigU32(of_mode + 9);
     G.seat = SigU32(of_seat + 2);
     G.machines = SigU32(fw + 3);
@@ -417,6 +461,8 @@ void TeleportOnTick(void* state)
         g_z = p[2];
     }
     if (G.find_spot && (g_machine_scan++ % 15 == 0 || g_pending_machine)) ScanMachines(state, g_machines);
+    UpdateYou(state, w);
+    MinimapTick(state, G.ground_height, g_bounds);
 
     if (!g_pending && !g_pending_machine) return;
     bool to_machine = g_pending_machine;
@@ -451,6 +497,12 @@ TeleportStatus TeleportGetStatus()
     st.machines_available = G.find_spot != nullptr;
     st.machine_distance = g_machine_dist;
     st.machines = g_machines;
+    st.you_valid = g_you_valid;
+    st.you_x = g_you_x;
+    st.you_z = g_you_z;
+    st.you_id = g_you_id;
+    st.heading = g_heading;
+    st.heading_valid = g_heading_valid;
     return st;
 }
 
