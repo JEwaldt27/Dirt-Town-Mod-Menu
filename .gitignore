@@ -9,3 +9,6 @@ build/
 *.swp
 Thumbs.db
 .DS_Store
+
+# local crash reports (contain personal paths and IDs)
+Crash Files/

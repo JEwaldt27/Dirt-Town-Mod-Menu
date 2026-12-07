@@ -8,6 +8,10 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstring>
 
 namespace {
 std::atomic<bool> g_open{ false };
@@ -22,6 +26,64 @@ bool g_floor_zero = true;
 double g_tp_x = 0.0, g_tp_z = 0.0;
 float g_nudge = 10.f;
 char g_spot_name[32] = "";
+char g_machine_filter[32] = "";
+
+bool ContainsNoCase(const std::string& hay, const char* needle)
+{
+    if (!*needle) return true;
+    auto it = std::search(hay.begin(), hay.end(), needle, needle + strlen(needle),
+                          [](char a, char b) { return std::tolower((unsigned char)a) == std::tolower((unsigned char)b); });
+    return it != hay.end();
+}
+
+// List of machines on the site with a button to teleport beside each.
+void MachinesSection(const TeleportStatus& st)
+{
+    ImGui::SeparatorText("Machines");
+    if (!st.machines_available) {
+        ImGui::TextDisabled("Teleport to machine not available (see the log).");
+        return;
+    }
+    ImGui::SetNextItemWidth(200);
+    ImGui::InputTextWithHint("##mfilter", "filter by name", g_machine_filter, sizeof g_machine_filter);
+    ImGui::SameLine();
+    ImGui::TextDisabled("%zu on site", st.machines.size());
+    float dist = st.machine_distance;
+    ImGui::SetNextItemWidth(200);
+    if (ImGui::SliderFloat("Distance from vehicle", &dist, 1.0f, 30.0f, "%.1f m"))
+        TeleportSetMachineDistance(dist);
+    ImGui::SetItemTooltip("How far from a drivable vehicle you land, on the side facing you.\n"
+                          "Stations (forward station, crusher) find a clear spot by themselves.");
+
+    struct Row { const TeleportMachine* m; double dist; };
+    std::vector<Row> rows;
+    for (auto& m : st.machines)
+        if (ContainsNoCase(m.name, g_machine_filter))
+            rows.push_back({ &m, std::hypot(m.x - st.x, m.z - st.z) });
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.dist < b.dist; });
+
+    if (rows.empty()) {
+        ImGui::TextDisabled(st.machines.empty() ? "No machines on this site." : "No machines match the filter.");
+        return;
+    }
+    float row_h = ImGui::GetFrameHeightWithSpacing();
+    float h = std::min<float>((float)rows.size(), 8.f) * row_h + ImGui::GetStyle().WindowPadding.y;
+    if (ImGui::BeginChild("##machines", ImVec2(0, h), ImGuiChildFlags_Borders)) {
+        for (auto& r : rows) {
+            ImGui::PushID((void*)r.m->id);
+            ImGui::BeginDisabled(!st.on_foot);
+            if (ImGui::SmallButton("Go")) TeleportToMachine(r.m->id, r.m->name);
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (st.on_foot)
+                ImGui::Text("%s  (%.0f m)", r.m->name.c_str(), r.dist);
+            else
+                ImGui::Text("%s", r.m->name.c_str());
+            ImGui::PopID();
+        }
+    }
+    ImGui::EndChild();
+}
 
 void MoneyTab()
 {
@@ -113,6 +175,10 @@ void TeleportTab()
     ImGui::SameLine();
     if (ImGui::Button("+Z", ImVec2(50, 0))) TeleportTo(st.x, st.z + g_nudge);
 
+    ImGui::EndDisabled();
+    MachinesSection(st); // browsable in a machine too; its Go buttons need you on foot
+
+    ImGui::BeginDisabled(!st.on_foot);
     ImGui::SeparatorText("Saved spots");
     SpotsView sv = SpotsGet();
     if (!sv.known) {

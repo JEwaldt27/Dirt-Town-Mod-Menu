@@ -27,8 +27,10 @@ void LogInit(void* module)
         DeleteFileW((std::wstring(game_dir) + L"mod-menu.log").c_str());
     }
 
+    // Fresh log each launch; the last one is kept, so a crash's log survives the restart.
     wcsncpy(g_log_path, (dir + L"mod-menu.log").c_str(), MAX_PATH - 1);
-    FILE* f = _wfopen(g_log_path, L"w"); // fresh log each launch
+    MoveFileExW(g_log_path, (dir + L"mod-menu.prev.log").c_str(), MOVEFILE_REPLACE_EXISTING);
+    FILE* f = _wfopen(g_log_path, L"w");
     if (f) fclose(f);
 }
 

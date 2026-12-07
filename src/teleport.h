@@ -1,5 +1,7 @@
 #pragma once
+#include <cstdint>
 #include <string>
+#include <vector>
 
 // Player (on foot) teleport, done the way the game itself re-stands the walker:
 // look up the ground height at the target x/z, then place the walker there.
@@ -8,6 +10,12 @@ bool TeleportInit();            // find the game functions; false = feature disa
 void TeleportSetHooked();       // called once the tick hook is live
 void TeleportOnTick(void* state); // game thread, start of every tick
 
+struct TeleportMachine {
+    uintptr_t id;     // the vehicle object (stable while it exists)
+    std::string name; // the game's name for it
+    double x, z;
+};
+
 struct TeleportStatus {
     bool available;   // functions found and tick hooked
     bool in_site;     // a tick ran recently
@@ -15,7 +23,14 @@ struct TeleportStatus {
     double x, y, z;   // walker body position
     float map_x0, map_z0, map_x1, map_z1; // playable rectangle
     std::string last; // result of the last teleport
+    bool machines_available;               // teleport-to-machine found
+    std::vector<TeleportMachine> machines; // refreshed a few times a second
+    float machine_distance;                // m from a drivable vehicle
 };
 TeleportStatus TeleportGetStatus();
 
 void TeleportTo(double x, double z); // queued; applied on the next tick
+// Teleport beside a machine from TeleportStatus::machines (queued likewise).
+void TeleportToMachine(uintptr_t id, const std::string& name);
+// How far from a drivable vehicle to land (stations use the game's clear-spot search).
+void TeleportSetMachineDistance(float metres);

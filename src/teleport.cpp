@@ -13,10 +13,33 @@
 //
 // We locate that function by signature, read the helper addresses and struct offsets
 // out of its code, and repeat the same steps with our own x/z.
+//
+// Teleport to a machine: the game respawns a machine beside another with
+//   bool FindSpotBeside(State*, Machine* target, const float extents[4],
+//                       float* x, float* z, float* yaw);                // 0x140C7DC80
+// which searches a ring round the target for a clear spot. We ask it for a spot the
+// size of a person, then teleport there as above.
+//
+// FindSpotBeside only works on vehicles: it reads fields (+0xDA0, +0x10B0) that other
+// entries of state->machines don't have (passing those crashed the game). The game
+// keeps two lists of vehicle objects, each a pointer to a std::vector<Vehicle*>:
+//   *(state+0x119C8)  drivable vehicles: the enter code (0x140CD2412) asks
+//                     "is this machine in the list?" (0x140C37870) before seating you
+//   *(state+0x118B8)  stations (forward station, crusher...): searched when the game
+//                     respawns you beside the forward station (0x140C7D760)
+// We list those plus the general machines list (state->machines), where the dozer and
+// the trucks are. A vehicle's name is the std::string at +0x08. Its position comes
+// from the virtual getter every machine has (vtable+0xB0, called as fn(double out[4], m)).
+//
+// FindSpotBeside is only ever called by the game on stations: drivable vehicles (the
+// dirt bike, for one) lack the model data it reads, and passing one crashed the game.
+// So stations get the game's clear-spot search; a drivable vehicle gets a spot a set
+// distance from it, on the side facing the player.
 #include "teleport.h"
 #include "log.h"
 #include "sig.h"
 #include <windows.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <mutex>
@@ -58,6 +81,28 @@ const char* kOnFootModeSig = "48 83 EC 38 49 89 CA 83 B9 ?? ?? ?? ?? 02 74";
 // End of OnFoot: mov eax, [rax+SEAT] ; shr eax, 31  (seat < 0 means on foot)
 const char* kOnFootSeatSig = "8B 80 ?? ?? ?? ?? C1 E8 1F 48 83 C4 38 C3";
 
+// FindSpotBeside's prologue, up to its use of the target machine and the out pointers
+const char* kSpotSig =
+    "57 56 53 48 81 EC ?? ?? ?? ?? C5 F8 11 B4 24 ?? ?? ?? ?? C5 F8 11 BC 24 ?? ?? ?? ?? "
+    "C5 78 11 84 24 ?? ?? ?? ?? C5 FA 10 0D ?? ?? ?? ?? 48 63 82 ?? ?? ?? ?? 48 69 C0 ?? ?? ?? ?? "
+    "48 89 CE 48 8B 8A ?? ?? ?? ?? 4C 89 C3 4C 89 CF";
+// ...inside it: vaddpd ymm3, ymm3, [rdx+POS]  (the target machine's position)
+const char* kMachinePosSig = "C5 E5 58 9A ?? ?? ?? ??";
+// The enter code: mov rcx, [rbx+DRIVABLE]; ... call IsInList(list, machine); test rax, rax
+const char* kDrivableListSig =
+    "48 8B 8B ?? ?? ?? ?? 4C 89 4C 24 ?? 4C 89 54 24 ?? 48 89 54 24 ?? E8 ?? ?? ?? ?? "
+    "4C 8B 4C 24 ?? 4C 8B 54 24 ?? 48 85 C0";
+// The respawn code reading a machine's position: mov r8,[rax]; lea rcx,[r15+0x20];
+// mov rdx,rax; call [r8+SLOT]
+const char* kMachineGetPosSig =
+    "4C 8B 00 49 8D 4F 20 48 89 C2 41 FF 90 ?? ?? ?? ?? C4 C1 7E 6F 47 20 48 8D 94 24 ?? ?? ?? ?? 4D 89 E8 4C 89 E1";
+// IsInList's start: list begin/end, then the machine kept in rsi
+const char* kIsInListSig = "57 56 53 4C 8B 01 4C 8B 49 08 4D 29 C1 49 C1 F9 03 48 89 D6";
+// The forward-station finder loading the station list: mov rax, [rcx+STATIONS]; begin; end
+const char* kVehicleListSig =
+    "48 8B 81 ?? ?? ?? ?? 4C 8B 08 4C 8B 50 08 4D 29 CA 49 89 CB 48 89 D7 4C 89 C3 49 C1 FA 03";
+
+using FindSpotFn = bool (*)(void* state, void* machine, const float* extents, float* x, float* z, float* yaw);
 using FindWalkerFn = void* (*)(void* state, void* machine);
 using GroundHeightFn = float (*)(void* state, float x, float z);
 using PlaceWalkerFn = void (*)(void* walker, void* physics, const double* pos, float height);
@@ -68,6 +113,11 @@ struct Game {
     GroundHeightFn ground_height;
     PlaceWalkerFn place_walker;
     BumpFn bump;
+    FindSpotFn find_spot;  // null if not found: machine teleport disabled
+    uint32_t machine_pos;  // (found to confirm the spot finder; positions come from the getter)
+    uint32_t vehicles;     // state offset of the pointer to the station list
+    uint32_t drivable;     // state offset of the pointer to the drivable-vehicle list
+    uint32_t get_pos_slot; // vtable byte offset of a machine's position getter
     uint32_t mode, seat; // play mode (2 = playing) and the walker's seat (negative = on foot)
     uint32_t players, machines, local_player, walker_base, physics, pos, height;
     uint32_t map_x, map_z, map_w, map_h, cell;
@@ -79,6 +129,12 @@ bool g_hooked = false;
 std::mutex g_mutex; // guards everything below
 bool g_pending = false;
 double g_target_x = 0, g_target_z = 0;
+bool g_pending_machine = false;
+uintptr_t g_target_id = 0;
+std::string g_target_name;
+float g_machine_dist = 4.0f; // m from a drivable vehicle's centre
+std::vector<TeleportMachine> g_machines;
+int g_machine_scan = 0;
 bool g_on_foot = false;
 double g_x = 0, g_y = 0, g_z = 0;
 float g_bounds[4] = {};
@@ -133,6 +189,132 @@ void Bounds(void* state, float out[4])
     out[3] = (z + h) * cell;
 }
 
+std::string MachineName(void* m)
+{
+    // libstdc++ std::string: data pointer, then length
+    const char* p = *(const char**)((uint8_t*)m + 8);
+    size_t n = *(size_t*)((uint8_t*)m + 16);
+    if (!p || n == 0 || n > 128) return "(unnamed)";
+    return std::string(p, n);
+}
+
+// A list of vehicles: begin/end of the std::vector<Vehicle*> at *(state+off), or false.
+bool VehicleList(void* state, uint32_t off, void**& begin, void**& end)
+{
+    auto* vec = *(void***)At(state, off); // points at the vector's begin/end/cap
+    if (!vec) return false;
+    begin = (void**)vec[0];
+    end = (void**)vec[1];
+    return begin && end >= begin && end - begin < 100000;
+}
+
+// Every machine on the site, once each: the general machines list (dozer, trucks...,
+// and players, filtered out later) plus the two vehicle lists (stations live only there).
+// Only the virtual position getter and the name at +0x08 are read from these.
+std::vector<void*> AllVehicles(void* state)
+{
+    std::vector<void*> out;
+    auto* mb = *(void***)At(state, G.machines);
+    auto* me = *(void***)At(state, G.machines + 8);
+    if (mb && me >= mb && me - mb < 100000)
+        for (void** p = mb; p < me; ++p)
+            if (*p) out.push_back(*p);
+    for (uint32_t off : { G.drivable, G.vehicles }) {
+        void **begin, **end;
+        if (!VehicleList(state, off, begin, end)) continue;
+        for (void** p = begin; p < end; ++p)
+            if (*p && std::find(out.begin(), out.end(), *p) == out.end()) out.push_back(*p);
+    }
+    return out;
+}
+
+// A machine's position through its virtual getter (safe for every machine type).
+bool MachinePos(void* m, double& x, double& z)
+{
+    using GetPosFn = void (*)(double* out, void* m);
+    void** vtable = *(void***)m;
+    if (!vtable) return false;
+    alignas(32) double out[8] = {};
+    ((GetPosFn)vtable[G.get_pos_slot / 8])(out, m);
+    x = out[0];
+    z = out[2];
+    return std::isfinite(x) && std::isfinite(z);
+}
+
+bool IsStation(void* state, void* m)
+{
+    void **begin, **end;
+    if (!VehicleList(state, G.vehicles, begin, end)) return false;
+    return std::find(begin, end, m) != end;
+}
+
+// Every vehicle on the site. Game thread.
+void ScanMachines(void* state, std::vector<TeleportMachine>& out)
+{
+    out.clear();
+    for (void* m : AllVehicles(state)) {
+        if (G.find_walker(state, m)) continue; // never list players
+        double x, z;
+        if (!MachinePos(m, x, z)) continue;
+        out.push_back({ (uintptr_t)m, MachineName(m), x, z });
+    }
+}
+
+// Put the local walker at (x, z) on the ground. Caller holds g_mutex and has checked on foot.
+void Place(void* state, void* w, long long idx, double x, double z, const std::string& what)
+{
+    if (!std::isfinite(x) || !std::isfinite(z) || x < g_bounds[0] || z < g_bounds[1] || x >= g_bounds[2] ||
+        z >= g_bounds[3]) {
+        g_last = Fmt("Not teleported: (%.1f, %.1f) is off the map.", x, z);
+        Log("teleport: refused, (%.2f, %.2f) off the map", x, z);
+        return;
+    }
+    float y = G.ground_height(state, (float)x, (float)z);
+    alignas(32) double target[4] = { x, (double)y, z, z };
+    float height = *(float*)((uint8_t*)w + G.height);
+    Log("teleport: from (%.2f, %.2f, %.2f) to (%.2f, %.2f, %.2f)%s%s", g_x, g_y, g_z, x, (double)y, z,
+        what.empty() ? "" : ", beside ", what.c_str());
+    G.place_walker(w, At(state, G.physics), target, height);
+    G.bump(state, idx);
+    g_last = what.empty() ? Fmt("Teleported to (%.1f, %.1f, %.1f).", x, (double)y, z)
+                          : "Teleported beside " + what + ".";
+}
+
+void PlaceBesideMachine(void* state, void* w, long long idx)
+{
+    // The list the menu showed can be a moment old: the vehicle must still be in one of
+    // the game's vehicle lists, under the same name.
+    void* m = nullptr;
+    for (void* v : AllVehicles(state))
+        if ((uintptr_t)v == g_target_id) { m = v; break; }
+    if (!m || G.find_walker(state, m) || MachineName(m) != g_target_name) {
+        g_last = "Not teleported: " + g_target_name + " is no longer on the site.";
+        Log("teleport: vehicle '%s' gone", g_target_name.c_str());
+        return;
+    }
+    if (!IsStation(state, m)) {
+        // Drivable vehicle: a set distance away, on the side facing the player.
+        double mx, mz;
+        if (!MachinePos(m, mx, mz)) {
+            g_last = "Not teleported: could not read where " + g_target_name + " is.";
+            return;
+        }
+        double dx = g_x - mx, dz = g_z - mz, len = std::sqrt(dx * dx + dz * dz);
+        if (!(len > 0.1)) dx = 1, dz = 0, len = 1;
+        Place(state, w, idx, mx + dx / len * g_machine_dist, mz + dz / len * g_machine_dist, g_target_name);
+        return;
+    }
+    // Station: the game's own clear-spot search.
+    const float person[4] = { 0.5f, 0.5f, 0.5f, 0.5f }; // half-size of someone on foot, m
+    float x = 0, z = 0, yaw = 0;
+    if (!G.find_spot(state, m, person, &x, &z, &yaw)) {
+        g_last = "Not teleported: no clear spot found beside " + g_target_name + ".";
+        Log("teleport: no clear spot beside '%s'", g_target_name.c_str());
+        return;
+    }
+    Place(state, w, idx, x, z, g_target_name);
+}
+
 } // namespace
 
 bool TeleportInit()
@@ -185,6 +367,33 @@ bool TeleportInit()
         "local player +0x%X, mode +0x%X, seat +0x%X, map +0x%X/+0x%X/+0x%X/+0x%X cell +0x%X",
         SigRva(stand), SigRva((void*)G.place_walker), SigRva((void*)G.ground_height), G.pos, G.local_player,
         G.mode, G.seat, G.map_x, G.map_z, G.map_w, G.map_h, G.cell);
+    // Teleport to a machine (optional: plain teleport works without it).
+    uint8_t* spot = One("find-spot", SigFindAll(kSpotSig));
+    uint8_t* mp = spot ? One("machine-pos", SigFindIn(kMachinePosSig, spot, spot + 0x100)) : nullptr;
+    uint8_t* vl = One("station-list", SigFindAll(kVehicleListSig));
+    uint8_t* dl = One("drivable-list", SigFindAll(kDrivableListSig));
+    uint8_t* gp = One("machine-get-pos", SigFindAll(kMachineGetPosSig));
+    // The drivable list's lookup must really be "is this machine in the list".
+    if (dl && SigFindIn(kIsInListSig, SigRel32(dl + 23), SigRel32(dl + 23) + 20).empty()) {
+        Log("teleport: drivable-list lookup looks different");
+        dl = nullptr;
+    }
+    if (gp && (SigU32(gp + 13) % 8 != 0 || SigU32(gp + 13) > 0x1000)) {
+        Log("teleport: machine position getter slot looks wrong");
+        gp = nullptr;
+    }
+    if (spot && mp && vl && dl && gp) {
+        G.get_pos_slot = SigU32(gp + 13);
+        G.find_spot = (FindSpotFn)spot;
+        G.machine_pos = SigU32(mp + 4);
+        G.vehicles = SigU32(vl + 3);
+        G.drivable = SigU32(dl + 3);
+        Log("teleport: vehicles: drivable list state+0x%X, station list state+0x%X, find-spot exe+0x%llX, "
+            "position getter vtable+0x%X",
+            G.drivable, G.vehicles, SigRva(spot), G.get_pos_slot);
+    }
+    if (!G.find_spot) Log("teleport: teleport to machine disabled");
+
     g_found = true;
     return true;
 }
@@ -207,28 +416,21 @@ void TeleportOnTick(void* state)
         g_y = p[1];
         g_z = p[2];
     }
-    if (!g_pending) return;
-    g_pending = false;
+    if (G.find_spot && (g_machine_scan++ % 15 == 0 || g_pending_machine)) ScanMachines(state, g_machines);
 
-    double x = g_target_x, z = g_target_z;
+    if (!g_pending && !g_pending_machine) return;
+    bool to_machine = g_pending_machine;
+    g_pending = g_pending_machine = false;
+
     if (!g_on_foot) {
         g_last = "Not teleported: you need to be on foot.";
         Log("teleport: refused, not on foot");
         return;
     }
-    if (!std::isfinite(x) || !std::isfinite(z) || x < g_bounds[0] || z < g_bounds[1] || x >= g_bounds[2] ||
-        z >= g_bounds[3]) {
-        g_last = Fmt("Not teleported: (%.1f, %.1f) is off the map.", x, z);
-        Log("teleport: refused, (%.2f, %.2f) off the map", x, z);
-        return;
-    }
-    float y = G.ground_height(state, (float)x, (float)z);
-    alignas(32) double target[4] = { x, (double)y, z, z };
-    float height = *(float*)((uint8_t*)w + G.height);
-    Log("teleport: from (%.2f, %.2f, %.2f) to (%.2f, %.2f, %.2f)", g_x, g_y, g_z, x, (double)y, z);
-    G.place_walker(w, At(state, G.physics), target, height);
-    G.bump(state, idx);
-    g_last = Fmt("Teleported to (%.1f, %.1f, %.1f).", x, (double)y, z);
+    if (to_machine)
+        PlaceBesideMachine(state, w, idx);
+    else
+        Place(state, w, idx, g_target_x, g_target_z, "");
 }
 
 TeleportStatus TeleportGetStatus()
@@ -246,6 +448,9 @@ TeleportStatus TeleportGetStatus()
     st.map_x1 = g_bounds[2];
     st.map_z1 = g_bounds[3];
     st.last = g_last;
+    st.machines_available = G.find_spot != nullptr;
+    st.machine_distance = g_machine_dist;
+    st.machines = g_machines;
     return st;
 }
 
@@ -253,6 +458,22 @@ void TeleportTo(double x, double z)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_pending = true;
+    g_pending_machine = false;
     g_target_x = x;
     g_target_z = z;
+}
+
+void TeleportSetMachineDistance(float metres)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_machine_dist = std::clamp(metres, 1.0f, 30.0f);
+}
+
+void TeleportToMachine(uintptr_t id, const std::string& name)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_pending_machine = true;
+    g_pending = false;
+    g_target_id = id;
+    g_target_name = name;
 }

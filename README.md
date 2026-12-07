@@ -4,7 +4,8 @@ An in-game mod menu for **Dirt Town**. Press **Insert** (or **F7**) in game to o
 
 - **Money:** add, remove or set your balance.
 - **Player:** run speed multiplier, from 0.25× to 10×.
-- **Teleport:** go anywhere on the map on foot, and save spots per map and per save.
+- **Teleport:** go anywhere on the map on foot, jump straight to any machine, and save spots per
+  map and per save.
 
 It is a single `version.dll` that you drop next to the game's exe. It doesn't modify any game
 files, and you uninstall it by deleting that DLL.
@@ -60,6 +61,11 @@ files, and you uninstall it by deleting that DLL.
   Spots are stored **per map and per game save**, and kept between sessions.
   - In a new game that hasn't saved yet, spots belong to "this map, not saved yet". They move to
     the save automatically the first time the game saves (manual or autosave).
+- **Machines:** a list of every machine on the site (dozer, trucks, dirt bike, forward station,
+  crusher…), nearest first, with a filter box and a **Go** button next to each.
+  - Stations (forward station, crusher) use the game's own search for a clear spot beside them.
+  - For drivable machines you land a set distance away, on the side facing you. The
+    **Distance from vehicle** slider sets it (1–30 m, 4 m by default); raise it for big machines.
 
 ### Status
 
@@ -71,6 +77,7 @@ All features have been tested and work in Dirt Town 0.1.0 (build `32f1c090b71d`)
 | Run speed multiplier | ✅ Working |
 | Teleport | ✅ Working |
 | Saved spots per map/save | ✅ Working |
+| Teleport to machine | ✅ Working |
 
 Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#contributing).
 
@@ -129,10 +136,12 @@ clicks and typing. Close it to play.
 - If the mouse seems stuck while the menu is open, open the game's own Esc menu first so it
   releases the cursor, then open the mod menu.
 - **Teleport and run speed work on foot only.** If you're in a machine, the Teleport tab says
-  "Step out of the machine to teleport."
+  "Step out of the machine to teleport." You can still browse the Machines list.
 - Teleports land you on the **terrain** at that X/Z. A spot saved on a bridge or on top of a pile
   of material puts you on the ground below it.
 - Teleporting outside the playable area is refused with a message.
+- Teleporting beside a drivable machine doesn't check for obstacles. If you land somewhere
+  awkward, raise **Distance from vehicle** and try again.
 - The run speed multiplier resets to 1× when you restart the game. Saved spots are kept.
 
 ---
@@ -147,13 +156,15 @@ Dirt Town\
 ├── version.dll              ← the mod
 └── Mod Menu Files\
     ├── mod-menu.log         ← rewritten each launch
+    ├── mod-menu.prev.log    ← the previous launch's log (kept so a crash's log survives)
     └── mod-menu-spots.txt   ← your saved teleport spots
 ```
 
 ### `mod-menu.log`
 What the mod found at startup and everything it did: money changes, teleports with from/to
 coordinates, speed changes, and the maps and saves it detected. **Check this first when something
-doesn't work**, and attach it to bug reports.
+doesn't work**, and attach it to bug reports. If the game crashed, the log you want is
+`mod-menu.prev.log` (each launch moves the last log there).
 
 A healthy startup looks roughly like this:
 
@@ -193,7 +204,7 @@ You can edit it by hand while the game is closed.
 | Money changes but goes back | Are you a client in multiplayer? The host's balance wins. |
 | Saved spots say "Waiting to see which map and save are loaded" | Load a save or site again. The mod learns the map and save from the game's load messages. |
 | Spots show under the wrong map or save | Please open an issue with your log. The `spots:` lines show what was detected. |
-| The game crashes with the mod installed | Remove `version.dll` and check whether it still crashes. If not, open an issue with your `mod-menu.log` and the game's own crash report. |
+| The game crashes with the mod installed | Remove `version.dll` and check whether it still crashes. If not, open an issue with your `mod-menu.prev.log` (the log from the session that crashed) and the game's own crash report (the `crash_….zip` it offers to show you). |
 
 ---
 
@@ -300,6 +311,20 @@ of writing a position the physics would immediately overwrite.
 The game's own "is the player on foot?" check deliberately crashes on one inconsistent state. The
 game only calls it at safe moments, but the mod checks every tick, so it reads the same two fields
 itself, with null checks.
+
+**Teleport to machine.** The machine list combines three of the game's lists: the general
+machines list (dozer, trucks; players are filtered out), the drivable-vehicle list the "get in"
+code checks, and the station list the game searches when it respawns you beside the forward
+station. Entries in these lists are different kinds of object, so the mod reads only what every
+kind has: the name (`std::string` at `+0x08`) and the position, through the virtual position
+getter the game itself calls on every machine (`vtable+0xB0`).
+
+For stations the mod calls the game's "find a clear spot beside this machine" function, the one
+used for respawning. The game only ever calls that function on stations: it reads model data that
+drivable machines don't have, so passing one crashes the game. Drivable machines therefore get a
+simple spot instead: a set distance from the machine, on the side facing the player. Before each
+teleport the target is looked up again, by object and name, so a machine that was removed in the
+meantime is reported instead of used.
 
 ### 7. Knowing the current map and save
 The game logs messages such as `site '<name>' loaded in …`, `save: loaded … from <file>` and
