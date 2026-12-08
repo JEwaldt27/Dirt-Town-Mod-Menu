@@ -69,6 +69,8 @@ size_t g_next = 0;        // next cell to sample
 float g_min = 0, g_max = 0;           // height range from the last full pass
 float g_pass_min = 0, g_pass_max = 0; // ...and the pass in progress
 bool g_have_range = false;
+unsigned g_version = 0;   // full passes completed
+std::atomic<bool> g_keep_sampling{ false };
 
 void ResetGrid(const float b[4])
 {
@@ -124,7 +126,7 @@ void MinimapInit()
 
 void MinimapTick(void* state, float (*ground_height)(void*, float, float), const float b[4])
 {
-    if (!S.enabled || !ground_height || !(b[2] > b[0]) || !(b[3] > b[1])) return;
+    if ((!S.enabled && !g_keep_sampling) || !ground_height || !(b[2] > b[0]) || !(b[3] > b[1])) return;
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!std::equal(b, b + 4, g_bounds) || g_h.empty()) ResetGrid(b);
     size_t n = g_h.size();
@@ -141,10 +143,29 @@ void MinimapTick(void* state, float (*ground_height)(void*, float, float), const
         if (++g_next == n) { // a full pass: its range becomes the colour scale
             g_next = 0;
             if (g_pass_max >= g_pass_min) g_min = g_pass_min, g_max = g_pass_max, g_have_range = true;
+            ++g_version;
             g_pass_min = INFINITY, g_pass_max = -INFINITY;
         }
     }
 }
+
+bool MinimapGetTerrain(MinimapTerrain& out)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_h.empty() || g_step <= 0) return false;
+    std::copy(g_bounds, g_bounds + 4, out.bounds);
+    out.step = g_step;
+    out.cols = g_cols;
+    out.rows = g_rows;
+    out.lo = g_have_range ? g_min : g_pass_min;
+    out.hi = g_have_range ? g_max : g_pass_max;
+    if (!(out.hi >= out.lo)) out.lo = out.hi = 0;
+    out.version = g_version;
+    out.heights = g_h;
+    return true;
+}
+
+void MinimapKeepSampling(bool on) { g_keep_sampling = on; }
 
 void MinimapDraw(bool menu_open)
 {

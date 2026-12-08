@@ -7,6 +7,7 @@
 #include "minimap.h"
 #include "waypoints.h"
 #include "camera.h"
+#include "livemap.h"
 
 bool LoadRealVersionDll();
 
@@ -19,6 +20,7 @@ static DWORD WINAPI InitThread(LPVOID)
     }
     MinimapInit();
     WaypointsInit();
+    LiveMapInit();
     SpotsInit(); // first: it must see the site load, which can follow startup quickly
     GameInit();
     if (!CameraInit()) Log("camera: not found -- the waypoint hologram is off (the route still shows on the mini-map)");

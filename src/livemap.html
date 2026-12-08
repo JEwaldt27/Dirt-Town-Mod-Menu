@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dirt Town live map</title>
+<style>
+  :root {
+    --bg: #161815; --panel: #20231f; --panel2: #292d28; --line: #3a3f38;
+    --text: #e4e6df; --dim: #9aa094; --accent: #40e0ff; --warn: #ffb347; --bad: #ff6b5e; --good: #6fdc7f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.35 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  #app { display: grid; grid-template-columns: 1fr 280px; grid-template-rows: auto 1fr; height: 100%; }
+  #app.no-side { grid-template-columns: 1fr 0; }
+  header { grid-column: 1 / 3; display: flex; gap: 14px; align-items: center; padding: 8px 12px;
+    background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); display: inline-block; margin-right: 6px; }
+  .dot.ok { background: var(--good); }
+  .stat { color: var(--dim); }
+  .stat b { color: var(--text); font-weight: 600; }
+  .spacer { flex: 1; }
+  button, .toggle { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  button:hover, .toggle:hover { border-color: var(--accent); }
+  .toggle.on { background: #1f3e45; border-color: var(--accent); }
+  #mapwrap { position: relative; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas.drag { cursor: grabbing; }
+  aside { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; padding: 10px; }
+  #app.no-side aside { display: none; }
+  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 12px 0 6px; }
+  aside h2:first-child { margin-top: 0; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 5px 6px; border-radius: 5px; cursor: pointer; }
+  .row:hover { background: var(--panel2); }
+  .row .d { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .sw { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border: 1px solid #0008; }
+  #filter { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 5px; padding: 5px 7px; font: inherit; margin-bottom: 6px; }
+  #tip { position: absolute; pointer-events: none; background: #000c; padding: 4px 8px; border-radius: 5px;
+    font-size: 13px; display: none; white-space: pre; }
+  #menu { position: absolute; display: none; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 7px; padding: 4px; min-width: 200px; box-shadow: 0 6px 20px #0009; }
+  #menu div { padding: 6px 10px; border-radius: 5px; cursor: pointer; }
+  #menu div:hover { background: var(--panel2); }
+  #menu div.off { color: var(--dim); cursor: default; }
+  #menu div.off:hover { background: none; }
+  #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: #000c;
+    padding: 6px 14px; border-radius: 6px; display: none; }
+  #offline { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: #161815e6; text-align: center; color: var(--dim); }
+  #offline div { max-width: 420px; }
+  #offline b { color: var(--text); }
+  .legend { color: var(--dim); font-size: 12.5px; line-height: 1.8; }
+  kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font: 12px monospace; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span><span id="conn" class="dot"></span><h1 style="display:inline">Dirt Town live map</h1></span>
+    <span class="stat">Site <b id="site">-</b></span>
+    <span class="stat">Save <b id="save">-</b></span>
+    <span class="stat">Money <b id="money">-</b></span>
+    <span class="stat" id="pos">-</span>
+    <span class="spacer"></span>
+    <span class="stat" id="cursor"></span>
+    <button class="toggle on" id="follow" title="Keep you in the middle (F)">Follow me</button>
+    <button id="fit" title="Show the whole map (Home)">Whole map</button>
+    <button class="toggle on" id="side" title="Show the side panel">Panel</button>
+  </header>
+  <div id="mapwrap">
+    <canvas id="map"></canvas>
+    <div id="tip"></div>
+    <div id="menu"></div>
+    <div id="toast"></div>
+    <div id="offline"><div>
+      <p><b>Waiting for the game...</b></p>
+      <p>Start Dirt Town and load a site. In the mod menu (Insert), the Map tab must have
+      <b>Live map in a web browser</b> ticked.</p>
+    </div></div>
+  </div>
+  <aside>
+    <h2>Show</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      <button class="toggle on" data-layer="machines">Machines</button>
+      <button class="toggle on" data-layer="spots">Spots</button>
+      <button class="toggle on" data-layer="route">Route</button>
+      <button class="toggle on" data-layer="labels">Labels</button>
+      <button class="toggle on" data-layer="trail">Trail</button>
+      <button class="toggle on" data-layer="grid">Grid</button>
+    </div>
+    <h2>Machines</h2>
+    <input id="filter" placeholder="filter by name">
+    <div id="mlist"></div>
+    <h2>Saved spots</h2>
+    <div id="slist"></div>
+    <h2>Waypoints</h2>
+    <div id="wlist"></div>
+    <h2>Help</h2>
+    <div class="legend">
+      <span class="sw" style="background:#fff"></span>You
+      <span class="sw" style="background:#ffdc3c;margin-left:8px"></span>Machine
+      <span class="sw" style="background:#ff9628;margin-left:8px"></span>Station<br>
+      <span class="sw" style="background:#50dcff;transform:rotate(45deg)"></span>Saved spot
+      <span class="sw" style="background:#40e0ff;border-radius:50%;margin-left:8px"></span>Waypoint<br>
+      Drag to pan, wheel to zoom.<br>
+      Right-click: teleport, add a waypoint.<br>
+      Click a list row to find it on the map.<br>
+      <kbd>F</kbd> follow &nbsp;<kbd>Home</kbd> whole map &nbsp;<kbd>+</kbd><kbd>-</kbd> zoom
+    </div>
+  </aside>
+</div>
+<script>
+"use strict";
+// Served by the mod at http://127.0.0.1:__PORT__/. World: +X right, +Z down (as the mini-map).
+const canvas = document.getElementById("map"), ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+let S = null;                 // last /state
+let connected = false;
+let terrain = null;           // { cols, rows, step, bounds, lo, hi, version, img (canvas) }
+let terrainWanted = null;     // the version /state says is current
+let view = { x: 0, z: 0, scale: 2 };   // centre (m) and px per m
+let follow = true, fitted = false;
+let layers = { machines: true, spots: true, route: true, labels: true, trail: true, grid: true };
+let you = null, youPrev = null, youAt = 0;   // for smooth movement between polls
+const trail = [];
+let hover = null, dragging = null, mouse = null;
+
+// ---- data ------------------------------------------------------------------------------
+
+async function poll() {
+  try {
+    const r = await fetch("/state", { cache: "no-store" });
+    S = await r.json();
+    setConnected(true);
+    if (S.you.valid) {
+      youPrev = you ? { ...you } : null;
+      you = { x: S.you.x, z: S.you.z, heading: S.you.heading };
+      youAt = performance.now();
+      const last = trail[trail.length - 1];
+      if (!last || Math.hypot(last.x - you.x, last.z - you.z) > 1.5) {
+        if (last && Math.hypot(last.x - you.x, last.z - you.z) > 40) trail.length = 0; // a teleport
+        trail.push({ x: you.x, z: you.z, t: Date.now() });
+        while (trail.length > 1500 || (trail.length && Date.now() - trail[0].t > 600000)) trail.shift();
+      }
+    }
+    if (S.terrain !== terrainWanted) { terrainWanted = S.terrain; loadTerrain(); }
+    updateHeader(); updateLists();
+  } catch (e) {
+    setConnected(false);
+  }
+  setTimeout(poll, 250);
+}
+
+let terrainBusy = false;
+async function loadTerrain() {
+  if (terrainBusy) return;
+  terrainBusy = true;
+  try {
+    const r = await fetch("/terrain", { cache: "no-store" });
+    if (r.ok) buildTerrain(await r.arrayBuffer());
+  } catch (e) {}
+  terrainBusy = false;
+}
+
+function buildTerrain(buf) {
+  const dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== 0x544D5444) return; // "DTMT"
+  const cols = dv.getInt32(4, true), rows = dv.getInt32(8, true), step = dv.getFloat32(12, true);
+  const bounds = [16, 20, 24, 28].map(o => dv.getFloat32(o, true));
+  let lo = dv.getFloat32(32, true), hi = dv.getFloat32(36, true);
+  const version = dv.getUint32(40, true);
+  const h = new Float32Array(buf, 44, cols * rows);
+  const span = hi > lo ? hi - lo : 1;
+  const img = document.createElement("canvas");
+  img.width = cols; img.height = rows;
+  const ic = img.getContext("2d"), id = ic.createImageData(cols, rows), px = id.data;
+  const LO = [0.20, 0.27, 0.16], MID = [0.45, 0.36, 0.23], HI = [0.80, 0.74, 0.58];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const k = j * cols + i, v = h[k], o = k * 4;
+    if (Number.isNaN(v)) { px[o + 3] = 0; continue; }
+    let hw = i > 0 ? h[k - 1] : v, hn = j > 0 ? h[k - cols] : v;
+    if (Number.isNaN(hw)) hw = v;
+    if (Number.isNaN(hn)) hn = v;
+    const shade = Math.max(-1, Math.min(1, ((v - hw) + (v - hn)) / step * 1.5));
+    const t = Math.max(0, Math.min(1, (v - lo) / span)), f = Math.max(0.55, Math.min(1.45, 1 + shade * 0.35));
+    for (let c = 0; c < 3; c++) {
+      const base = t < 0.5 ? LO[c] + (MID[c] - LO[c]) * t * 2 : MID[c] + (HI[c] - MID[c]) * (t * 2 - 1);
+      px[o + c] = Math.min(255, base * f * 255);
+    }
+    px[o + 3] = 255;
+  }
+  ic.putImageData(id, 0, 0);
+  terrain = { cols, rows, step, bounds, lo, hi, version, img };
+}
+
+async function post(path) {
+  try { await fetch(path, { method: "POST" }); } catch (e) {}
+  setTimeout(() => { if (S && S.last) toast(S.last); }, 600);
+}
+
+// ---- view ------------------------------------------------------------------------------
+
+function resize() {
+  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, r.width * dpr); canvas.height = Math.max(1, r.height * dpr);
+}
+const W = () => canvas.width / (window.devicePixelRatio || 1), H = () => canvas.height / (window.devicePixelRatio || 1);
+const toScreen = (x, z) => [W() / 2 + (x - view.x) * view.scale, H() / 2 + (z - view.z) * view.scale];
+const toWorld = (sx, sy) => [view.x + (sx - W() / 2) / view.scale, view.z + (sy - H() / 2) / view.scale];
+
+function fitMap() {
+  if (!S) return;
+  const [x0, z0, x1, z1] = S.bounds;
+  if (!(x1 > x0 && z1 > z0)) return;
+  view.x = (x0 + x1) / 2; view.z = (z0 + z1) / 2;
+  view.scale = Math.min(W() / (x1 - x0), H() / (z1 - z0)) * 0.95;
+  setFollow(false); fitted = true;
+}
+function setFollow(on) { follow = on; $("follow").classList.toggle("on", on); }
+function zoomAt(sx, sy, f) {
+  const [wx, wz] = toWorld(sx, sy);
+  view.scale = Math.max(0.05, Math.min(60, view.scale * f));
+  if (!follow) { view.x = wx - (sx - W() / 2) / view.scale; view.z = wz - (sy - H() / 2) / view.scale; }
+}
+function centreOn(x, z) { setFollow(false); view.x = x; view.z = z; if (view.scale < 2) view.scale = 2; }
+
+// ---- drawing ---------------------------------------------------------------------------
+
+function youNow() {
+  if (!you) return null;
+  if (!youPrev) return you;
+  const t = Math.min(1, (performance.now() - youAt) / 250);
+  return { x: youPrev.x + (you.x - youPrev.x) * t, z: youPrev.z + (you.z - youPrev.z) * t, heading: you.heading };
+}
+
+function niceStep(m) { const p = Math.pow(10, Math.floor(Math.log10(m))); for (const k of [1, 2, 5, 10]) if (k * p >= m) return k * p; }
+
+function draw() {
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#161815"; ctx.fillRect(0, 0, W(), H());
+  const me = youNow();
+  if (follow && me) { view.x = me.x; view.z = me.z; }
+  if (S && !fitted && !me) fitMap();
+
+  if (terrain) {
+    const [x0, z0] = terrain.bounds;
+    const [sx, sy] = toScreen(x0, z0), sw = terrain.cols * terrain.step * view.scale, sh = terrain.rows * terrain.step * view.scale;
+    ctx.imageSmoothingEnabled = view.scale * terrain.step < 6;
+    ctx.drawImage(terrain.img, sx, sy, sw, sh);
+  }
+  if (layers.grid) drawGrid();
+  if (S) {
+    const [x0, z0, x1, z1] = S.bounds, [a, b] = toScreen(x0, z0), [c, d] = toScreen(x1, z1);
+    ctx.strokeStyle = "#e6463cdd"; ctx.lineWidth = 2; ctx.strokeRect(a, b, c - a, d - b);
+  }
+  const marks = [];
+  if (S && layers.route) drawRoute(marks);
+  if (S && layers.spots) for (const s of S.spots) {
+    const [x, y] = toScreen(s.x, s.z);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = "#50dcff"; ctx.fillRect(-5, -5, 10, 10); ctx.strokeStyle = "#0a1e28"; ctx.strokeRect(-5, -5, 10, 10);
+    ctx.restore();
+    if (layers.labels) label(s.name || "Spot", x + 9, y + 4, "#bfefff");
+    marks.push({ x, y, kind: "spot", name: s.name || "Spot", wx: s.x, wz: s.z });
+  }
+  if (S && layers.machines) for (const m of S.machines) {
+    const [x, y] = toScreen(m.x, m.z);
+    ctx.fillStyle = m.station ? "#ff9628" : "#ffdc3c"; ctx.fillRect(x - 5, y - 5, 10, 10);
+    ctx.strokeStyle = "#1e1400"; ctx.lineWidth = 1.5; ctx.strokeRect(x - 5, y - 5, 10, 10);
+    if (layers.labels && view.scale > 0.6) label(m.name, x + 9, y + 4, "#fff3c4");
+    marks.push({ x, y, kind: "machine", name: m.name, id: m.id, wx: m.x, wz: m.z, station: m.station });
+  }
+  if (layers.trail && trail.length > 1) {
+    ctx.strokeStyle = "#ffffff55"; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath();
+    trail.forEach((p, i) => { const [x, y] = toScreen(p.x, p.z); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    if (me) ctx.lineTo(...toScreen(me.x, me.z));
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (me) drawYou(me);
+  drawScale();
+  hover = null;
+  if (mouse && !dragging) {
+    let best = 12 * 12;
+    for (const m of marks) { const d = (m.x - mouse.x) ** 2 + (m.y - mouse.y) ** 2; if (d < best) { best = d; hover = m; } }
+  }
+  const tip = $("tip");
+  if (hover) {
+    let t = hover.kind === "machine" ? hover.name + (hover.station ? "  (station)" : "") : hover.name;
+    if (me) t += "\n" + Math.round(Math.hypot(hover.wx - me.x, hover.wz - me.z)) + " m away";
+    tip.textContent = t; tip.style.display = "block";
+    tip.style.left = (mouse.x + 14) + "px"; tip.style.top = (mouse.y + 10) + "px";
+  } else tip.style.display = "none";
+  requestAnimationFrame(draw);
+}
+
+function label(text, x, y, colour) {
+  ctx.font = "12.5px 'Segoe UI', sans-serif";
+  ctx.lineWidth = 3; ctx.strokeStyle = "#000b"; ctx.strokeText(text, x, y);
+  ctx.fillStyle = colour; ctx.fillText(text, x, y);
+}
+
+function drawGrid() {
+  const step = niceStep(80 / view.scale);
+  const [wx0, wz0] = toWorld(0, 0), [wx1, wz1] = toWorld(W(), H());
+  ctx.strokeStyle = "#ffffff14"; ctx.lineWidth = 1; ctx.beginPath();
+  for (let x = Math.ceil(wx0 / step) * step; x <= wx1; x += step) { const [sx] = toScreen(x, 0); ctx.moveTo(sx, 0); ctx.lineTo(sx, H()); }
+  for (let z = Math.ceil(wz0 / step) * step; z <= wz1; z += step) { const [, sy] = toScreen(0, z); ctx.moveTo(0, sy); ctx.lineTo(W(), sy); }
+  ctx.stroke();
+}
+
+function drawRoute(marks) {
+  const pts = S.waypoints.points;
+  if (!pts.length) return;
+  const sc = pts.map(p => toScreen(p[0], p[1]));
+  if (pts.length > 1) {
+    const path = () => { ctx.beginPath(); sc.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      if (S.waypoints.loop && pts.length >= 3) ctx.closePath(); };
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    path(); ctx.strokeStyle = "#40e0ff33"; ctx.lineWidth = 9; ctx.stroke();
+    path(); ctx.strokeStyle = "#40e0ffee"; ctx.lineWidth = 2.5; ctx.stroke();
+    // arrows flowing along the route
+    ctx.setLineDash([10, 22]); ctx.lineDashOffset = -performance.now() / 40;
+    path(); ctx.strokeStyle = "#e6fbff"; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]);
+  }
+  sc.forEach(([x, y], i) => {
+    ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fillStyle = "#0b2a33"; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = "#40e0ff"; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 11px 'Segoe UI', sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(String(i + 1), x, y + 4); ctx.textAlign = "left";
+    marks.push({ x, y, kind: "waypoint", name: "Waypoint " + (i + 1), wx: pts[i][0], wz: pts[i][1] });
+  });
+}
+
+function drawYou(me) {
+  const [x, y] = toScreen(me.x, me.z);
+  ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.fillStyle = "#ffffff22"; ctx.fill();
+  ctx.save(); ctx.translate(x, y);
+  if (me.heading != null) {
+    ctx.rotate(me.heading);
+    ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, 8); ctx.lineTo(-4, 0); ctx.lineTo(-8, -8); ctx.closePath();
+  } else { ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); }
+  ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#141414"; ctx.stroke();
+  ctx.restore();
+}
+
+function drawScale() {
+  const m = niceStep(120 / view.scale), px = m * view.scale, x = 16, y = H() - 18;
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.moveTo(x, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + px, y); ctx.lineTo(x + px, y - 5); ctx.stroke();
+  label(m >= 1000 ? m / 1000 + " km" : m + " m", x + px + 8, y + 4, "#fff");
+}
+
+// ---- panel and header ------------------------------------------------------------------
+
+function setConnected(on) {
+  connected = on;
+  $("conn").classList.toggle("ok", on && S && S.in_site);
+  $("offline").style.display = on && S && S.in_site ? "none" : "flex";
+}
+
+function updateHeader() {
+  $("site").textContent = S.site || "-";
+  $("save").textContent = S.save || "not saved yet";
+  $("money").textContent = S.money == null ? "-" : "$" + Math.round(S.money).toLocaleString();
+  $("pos").textContent = S.you.valid ? `X ${S.you.x.toFixed(1)}  Z ${S.you.z.toFixed(1)}` : "";
+}
+
+let listKey = "";
+function updateLists() {
+  const me = you, filt = $("filter").value.toLowerCase();
+  const dist = (x, z) => me ? Math.round(Math.hypot(x - me.x, z - me.z)) : null;
+  const ms = S.machines.filter(m => m.name.toLowerCase().includes(filt))
+    .map(m => ({ ...m, d: dist(m.x, m.z) })).sort((a, b) => (a.d ?? 0) - (b.d ?? 0));
+  const key = JSON.stringify([ms.map(m => [m.id, m.d]), S.spots, S.waypoints, me && Math.round(me.x / 5), me && Math.round(me.z / 5)]);
+  if (key === listKey) return;
+  listKey = key;
+  const row = (sw, name, d, x, z) => {
+    const r = document.createElement("div"); r.className = "row";
+    r.innerHTML = `<span><span class="sw" style="${sw}"></span></span><span class="d"></span>`;
+    r.firstChild.append(name); r.lastChild.textContent = d == null ? "" : d + " m";
+    r.onclick = () => centreOn(x, z);
+    return r;
+  };
+  $("mlist").replaceChildren(...ms.map(m => row(`background:${m.station ? "#ff9628" : "#ffdc3c"}`, m.name, m.d, m.x, m.z)));
+  $("slist").replaceChildren(...S.spots.map(s => row("background:#50dcff;transform:rotate(45deg)", s.name || "Spot", dist(s.x, s.z), s.x, s.z)));
+  $("wlist").replaceChildren(...S.waypoints.points.map((p, i) => row("background:#40e0ff;border-radius:50%", "Waypoint " + (i + 1), dist(p[0], p[1]), p[0], p[1])));
+  if (!S.spots.length) $("slist").innerHTML = '<div class="stat">None on this map.</div>';
+  if (!S.waypoints.points.length) $("wlist").innerHTML = '<div class="stat">None. Press F6 in game, or right-click the map.</div>';
+}
+
+function toast(t) {
+  const el = $("toast"); el.textContent = t; el.style.display = "block";
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => el.style.display = "none", 2500);
+}
+
+// ---- input -----------------------------------------------------------------------------
+
+canvas.addEventListener("mousedown", e => {
+  if (e.button !== 0) return;
+  hideMenu();
+  dragging = { x: e.offsetX, y: e.offsetY, vx: view.x, vz: view.z, moved: false };
+  canvas.classList.add("drag");
+});
+window.addEventListener("mouseup", () => { dragging = null; canvas.classList.remove("drag"); });
+canvas.addEventListener("mousemove", e => {
+  mouse = { x: e.offsetX, y: e.offsetY };
+  const [wx, wz] = toWorld(e.offsetX, e.offsetY);
+  $("cursor").textContent = `cursor X ${wx.toFixed(1)}  Z ${wz.toFixed(1)}`;
+  if (dragging) {
+    const dx = e.offsetX - dragging.x, dy = e.offsetY - dragging.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) { dragging.moved = true; setFollow(false); }
+    if (dragging.moved) { view.x = dragging.vx - dx / view.scale; view.z = dragging.vz - dy / view.scale; }
+  }
+});
+canvas.addEventListener("mouseleave", () => { mouse = null; $("cursor").textContent = ""; });
+canvas.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
+canvas.addEventListener("contextmenu", e => {
+  e.preventDefault();
+  const [wx, wz] = toWorld(e.offsetX, e.offsetY), onFoot = S && S.you.on_foot, items = [];
+  if (hover && hover.kind === "machine")
+    items.push([onFoot ? `Teleport beside ${hover.name}` : "Step out of your machine to teleport", onFoot && (() => post(`/teleport-machine?id=${hover.id}`))]);
+  items.push([onFoot ? "Teleport here" : "Step out of your machine to teleport", onFoot && (() => post(`/teleport?x=${wx.toFixed(2)}&z=${wz.toFixed(2)}`))]);
+  items.push(["Add a waypoint here", () => post(`/waypoint?x=${wx.toFixed(2)}&z=${wz.toFixed(2)}`)]);
+  if (S && S.waypoints.points.length) items.push(["Remove the last waypoint", () => post("/waypoint-remove-last")]);
+  const menu = $("menu");
+  menu.replaceChildren(...items.map(([t, f]) => {
+    const d = document.createElement("div"); d.textContent = t;
+    if (f) d.onclick = () => { hideMenu(); f(); }; else d.className = "off";
+    return d;
+  }));
+  menu.style.left = e.offsetX + "px"; menu.style.top = e.offsetY + "px"; menu.style.display = "block";
+});
+function hideMenu() { $("menu").style.display = "none"; }
+window.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "f" || e.key === "F") setFollow(!follow);
+  else if (e.key === "Home") fitMap();
+  else if (e.key === "+" || e.key === "=") zoomAt(W() / 2, H() / 2, 1.25);
+  else if (e.key === "-") zoomAt(W() / 2, H() / 2, 0.8);
+  else if (e.key === "Escape") hideMenu();
+});
+$("follow").onclick = () => setFollow(!follow);
+$("fit").onclick = fitMap;
+$("side").onclick = () => { $("app").classList.toggle("no-side"); $("side").classList.toggle("on"); setTimeout(resize, 0); };
+$("filter").oninput = () => { listKey = ""; if (S) updateLists(); };
+document.querySelectorAll("[data-layer]").forEach(b => b.onclick = () => {
+  layers[b.dataset.layer] = !layers[b.dataset.layer]; b.classList.toggle("on", layers[b.dataset.layer]);
+});
+window.addEventListener("resize", resize);
+
+resize();
+poll();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

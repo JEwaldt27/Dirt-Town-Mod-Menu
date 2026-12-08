@@ -9,6 +9,8 @@ An in-game mod menu for **Dirt Town**. Press **Insert** (or **F7**) in game to o
 - **Mini-map:** terrain, you, machines and saved spots in a corner of the screen.
 - **Waypoints:** drop a route with **F6** and follow a hologram laid along the ground between the
   points.
+- **Live map:** a full-size map of the site in your web browser, kept up to date while you play.
+  Put it on a second monitor.
 
 It is a single `version.dll` that you drop next to the game's exe. It doesn't modify any game
 files, and you uninstall it by deleting that DLL.
@@ -84,6 +86,24 @@ files, and you uninstall it by deleting that DLL.
   there (or beside a machine), and use the **mouse wheel** to zoom. With the menu closed the map
   ignores the mouse, so it never gets in the way.
 
+### Live map (second monitor)
+- A **full-size map of the site in your web browser**. Tick **Live map in a web browser** in the
+  **Map** tab, then click **Open in browser** (or go to `http://127.0.0.1:8765/`). Drag the window
+  onto another monitor and leave it open: it waits for the game and reconnects by itself.
+- Shows the same terrain as the mini-map, plus you (an arrow, moving smoothly), a trail of where
+  you've been, machines and stations with their names, saved spots, the waypoint route with
+  numbered points, and the edge of the map. Updated 4 times a second.
+- **Top bar:** site, save, money, your position, and the coordinates under the mouse.
+- **Moving round:** drag to pan, mouse wheel to zoom, **Follow me** (F) keeps you in the middle,
+  **Whole map** (Home) fits the site to the window.
+- **Side panel:** turn layers on and off (machines, spots, route, labels, trail, grid), and lists of
+  machines (nearest first, with a filter), spots and waypoints. Click a row to find it on the map.
+- **Right-click the map:** teleport there, teleport beside a machine, add a waypoint there, or
+  remove the last waypoint. Teleporting still needs you on foot.
+- The server listens on **this PC only** (`127.0.0.1`): nothing is reachable from your network or
+  the internet, and only its own page can ask for a teleport or waypoint. Change the port in the
+  Map tab if 8765 is taken. The setting is remembered.
+
 ### Waypoints
 - **Place them as you go:** **F6** drops a waypoint where you are, on foot or driving;
   **Shift+F6** removes the last one. A short message confirms each. You can also right-click the
@@ -116,6 +136,7 @@ All features have been tested and work in Dirt Town 0.1.0, build `9b728dc85f75` 
 | Teleport to machine | ✅ Working |
 | Mini-map | ✅ Working |
 | Waypoints and hologram | ✅ Working |
+| Live map in a web browser | ✅ Working |
 
 Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#contributing).
 
@@ -206,7 +227,8 @@ Dirt Town\
     ├── mod-menu.prev.log    ← the previous launch's log (kept so a crash's log survives)
     ├── mod-menu-spots.txt   ← your saved teleport spots
     ├── mod-menu-waypoints.txt ← your waypoint routes
-    └── mod-menu-settings.ini ← mini-map and waypoint settings
+    ├── mod-menu-settings.ini ← mini-map, waypoint and live map settings
+    └── live-map.html        ← opens the live map in your browser
 ```
 
 ### `mod-menu.log`
@@ -253,7 +275,12 @@ Valley | <save file name>	116.210	158.670
 ### `mod-menu-settings.ini`
 The mini-map's settings (`enabled`, `size`, `range`, `corner`, `opacity`, `machines`, `spots`)
 under `[minimap]`, and the hologram's (`show`, `loop`, `chevrons`, `labels`, `width`, `beam`,
-`distance`, `red`, `green`, `blue`) under `[waypoints]`. Delete it to go back to the defaults.
+`distance`, `red`, `green`, `blue`) under `[waypoints]`, and the live map's (`enabled`, `port`)
+under `[livemap]`. Delete it to go back to the defaults.
+
+### `live-map.html`
+A small page that sends your browser to the live map's address (`http://127.0.0.1:<port>/`). Open
+it or bookmark the address, whichever is easier. Rewritten at each launch.
 
 ---
 
@@ -267,6 +294,9 @@ under `[minimap]`, and the hologram's (`show`, `loop`, `chevrons`, `labels`, `wi
 | Every tab says "not available" | The game updated. Every feature hangs off the tick hook, so when its pattern breaks they all switch off together. Check for a mod update; the log names what failed. |
 | F6 says "can't tell where you are" | Same cause: the tick hook isn't running (see the line above). |
 | Waypoints show on the mini-map but not in the world | Look for `camera:` lines in the log. You need `play camera ok`, then `play client at …` once you're in a site. |
+| The live map says "Waiting for the game..." | Is a site loaded, and is **Live map in a web browser** ticked in the Map tab? The tab shows whether a page is connected. |
+| The Map tab says the port is in use | Another program has port 8765. Type another port (1024–65535) next to the checkbox; the page address changes to match. |
+| The live map's terrain is empty or patchy | It's filled in a pass at a time, as on the mini-map; give it a few seconds after loading a site. |
 | Money changes but goes back | Are you a client in multiplayer? The host's balance wins. |
 | Saved spots say "Waiting to see which map and save are loaded" | Load a save or site again. The mod learns the map and save from the game's load messages. |
 | Spots show under the wrong map or save | Please open an issue with your log. The `spots:` lines show what was detected. |
@@ -434,7 +464,25 @@ most 20,000). Each frame the overlay projects the left and right edges of the ri
 sample, fills the quads between them, and adds the arrows, beams, rings and labels. Anything
 behind the camera or beyond the draw distance is skipped.
 
-### 10. Drawing the menu: D3D12 overlay
+### 10. The live map
+`src/livemap.cpp` runs a minimal HTTP server on its own thread, bound to `127.0.0.1` only. The page
+(`src/livemap.html`) is built into the DLL by `build.sh` as a string, so there is nothing extra to
+install. The page polls:
+
+| Request | Returns |
+|---|---|
+| `GET /` | The page |
+| `GET /state` | JSON: site, save, money, you (position, heading, on foot), map bounds, machines, spots, waypoints, and the terrain version |
+| `GET /terrain` | The mini-map's height grid as binary: `DTMT`, cols, rows, step, bounds, height range, version, then the heights as floats (NaN where not sampled yet) |
+| `POST /teleport?x=&z=`, `/teleport-machine?id=`, `/waypoint?x=&z=`, `/waypoint-remove-last` | Queue the action, the same way the menu does |
+
+The page refetches the terrain only when its version changes (after each full pass), and draws it
+as an image with the same colours and hill-shading as the mini-map. While the live map is on, the
+terrain keeps being sampled even with the mini-map turned off. Requests are refused unless the
+`Host` is `127.0.0.1` or `localhost` on the right port (which blocks DNS rebinding), and actions are
+refused unless the `Origin` is the page itself, so other websites can't drive the game.
+
+### 11. Drawing the menu: D3D12 overlay
 The game renders through SDL3's GPU API on Direct3D 12. `src/overlay.cpp` creates a throwaway
 device and swapchain just to read their vtables, then hooks:
 
@@ -585,6 +633,8 @@ Lessons from the 2026-12-07 update, which broke five patterns:
 │   ├── minimap.cpp/.h    Mini-map: terrain sampling, drawing, settings
 │   ├── waypoints.cpp/.h  Waypoint routes, the hologram, the Waypoints tab
 │   ├── camera.cpp/.h     The game's camera and world-to-screen, for drawing in 3D
+│   ├── livemap.cpp/.h    Live map: local HTTP server, state and terrain for the page
+│   ├── livemap.html      The live map page (built into the DLL)
 │   ├── overlay.cpp/.h    D3D12 overlay, input capture
 │   ├── menu.cpp/.h       The ImGui menu
 │   └── log.cpp/.h        mod-menu.log and the "Mod Menu Files" folder

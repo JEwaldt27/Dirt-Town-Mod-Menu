@@ -6,9 +6,12 @@ CXX=${CXX:-x86_64-w64-mingw32-g++-posix}
 CC=${CC:-x86_64-w64-mingw32-gcc-posix}
 IMGUI=third_party/imgui
 MH=third_party/minhook
-mkdir -p build/obj
+mkdir -p build/obj build/gen
 
-CFLAGS="-O2 -I$IMGUI -I$IMGUI/backends -I$MH/include -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00"
+# The live map page, built into the DLL as a string.
+{ printf 'static const char kLiveMapHtml[] = R"HTML('; cat src/livemap.html; printf ')HTML";\n'; } > build/gen/livemap_html.h
+
+CFLAGS="-O2 -Ibuild/gen -I$IMGUI -I$IMGUI/backends -I$MH/include -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00"
 
 objs=()
 for f in $MH/src/buffer.c $MH/src/hook.c $MH/src/trampoline.c $MH/src/hde/hde64.c; do
@@ -21,5 +24,5 @@ done
 
 $CXX -shared -o build/version.dll "${objs[@]}" src/version.def \
   -static -static-libgcc -static-libstdc++ -s \
-  -ld3d12 -ld3dcompiler_47 -ldxgi -ldxguid -luuid -ldwmapi -limm32 -lgdi32
+  -ld3d12 -ld3dcompiler_47 -ldxgi -ldxguid -luuid -ldwmapi -limm32 -lgdi32 -lws2_32 -lshell32
 echo "built build/version.dll"

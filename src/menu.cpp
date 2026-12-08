@@ -5,6 +5,7 @@
 #include "spots.h"
 #include "minimap.h"
 #include "waypoints.h"
+#include "livemap.h"
 #include "imgui.h"
 #include <atomic>
 #include <cstdio>
@@ -296,7 +297,7 @@ void MenuDraw()
         if (ImGui::BeginTabItem("Player")) { PlayerTab(); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Teleport")) { TeleportTab(); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Waypoints")) { WaypointsTab(); ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem("Map")) { MinimapSettingsUI(); ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem("Map")) { MinimapSettingsUI(); LiveMapSettingsUI(); ImGui::EndTabItem(); }
         ImGui::EndTabBar();
     }
 
