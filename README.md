@@ -165,15 +165,38 @@ The game's version string doesn't always change with an update (the 2026-12-07 u
 
 1. **Back up your saves.** They're in `%APPDATA%\Dirt Town\`: press **Win + R**, paste that path
    and press Enter, then copy the folder somewhere safe.
-2. Get `version.dll`, either from this repository's Releases page (if one is published) or by
-   [building it yourself](#building-from-source).
-3. Find the game folder: in Steam, right-click **Dirt Town → Manage → Browse local files**.
-4. Copy `version.dll` into that folder, next to `dirttown.exe`.
+2. Download the zip from this repository's Releases page and extract **both files**
+   (`DirtTownModInstaller.exe` and `version.dll`) into the same folder.
+3. Run **`DirtTownModInstaller.exe`**. It finds Dirt Town in your Steam libraries by itself; if it
+   doesn't, click **Browse...** and choose the game folder (the one with `dirttown.exe` in it).
+4. Click **Install**.
 5. Start the game, load a site, and press **Insert**.
 
+The installer isn't code-signed, so Windows SmartScreen may say *"Windows protected your PC"* the
+first time. Click **More info → Run anyway**. Or install by hand instead (below).
+
+### The installer
+- **Finds the game** through Steam: the registry, then every library listed in
+  `steamapps\libraryfolders.vdf` (so libraries on other drives work), looking for
+  `steamapps\common\Dirt Town\dirttown.exe`, or any game folder there with `dirttown.exe` if
+  it was renamed. **Find it** searches again.
+- **Manual override:** type or paste any folder, or pick one with **Browse...**. The status line
+  says whether `dirttown.exe` is there and whether the mod is already installed.
+- **Install** becomes **Update** when the mod is already there. **Uninstall** removes only
+  `version.dll`; your spots, waypoints and settings in `Mod Menu Files` stay.
+- It checks that the `version.dll` beside it is really this mod, won't copy while the game is
+  running, and asks before replacing a `version.dll` that belongs to something else (kept as
+  `version.dll.bak` and put back on uninstall).
+- If the folder needs administrator rights, it asks once and runs only the copy as admin.
+
+### Installing by hand
+1. Find the game folder: in Steam, right-click **Dirt Town → Manage → Browse local files**.
+2. Copy `version.dll` into that folder, next to `dirttown.exe`.
+
 ### Uninstalling
-Delete `version.dll` from the game folder. You can also delete the `Mod Menu Files` folder; it
-only holds the mod's log and your saved spots.
+Run the installer and click **Uninstall**, or delete `version.dll` from the game folder. You can
+also delete the `Mod Menu Files` folder; it holds the mod's log, your saved spots and waypoints,
+and its settings.
 
 ### Is this safe?
 - Dirt Town has no anti-cheat. The mod only changes the game's memory while it runs and never
@@ -316,7 +339,7 @@ cd <repository folder>
 # Already cloned without submodules? Run: git submodule update --init
 
 sudo apt-get install g++-mingw-w64-x86-64-posix   # Debian / Ubuntu
-bash build.sh                                     # -> build/version.dll
+bash build.sh             # -> build/version.dll and build/DirtTownModInstaller.exe
 ```
 
 The output DLL is fully static (no MinGW runtime DLLs to ship). It only depends on DLLs that come
@@ -620,7 +643,11 @@ Lessons from the 2026-12-07 update, which broke five patterns:
 
 ```
 .
-├── build.sh              Build script (MinGW-w64)
+├── build.sh              Build script (MinGW-w64): the mod and the installer
+├── installer/
+│   ├── installer.cpp     The installer: find the game, install, update, uninstall
+│   ├── installer.rc      Resources (the manifest)
+│   └── installer.manifest  Common controls v6, DPI awareness, runs without admin
 ├── src/
 │   ├── main.cpp          DllMain, start-up thread
 │   ├── proxy.cpp         version.dll export forwarding

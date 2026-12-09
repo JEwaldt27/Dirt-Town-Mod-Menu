@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Cross-compiles version.dll (the mod) with MinGW-w64. Output: build/version.dll
+# Cross-compiles version.dll (the mod) and its installer with MinGW-w64.
+# Output: build/version.dll, build/DirtTownModInstaller.exe
 set -euo pipefail
 cd "$(dirname "$0")"
 CXX=${CXX:-x86_64-w64-mingw32-g++-posix}
@@ -26,3 +27,10 @@ $CXX -shared -o build/version.dll "${objs[@]}" src/version.def \
   -static -static-libgcc -static-libstdc++ -s \
   -ld3d12 -ld3dcompiler_47 -ldxgi -ldxguid -luuid -ldwmapi -limm32 -lgdi32 -lws2_32 -lshell32
 echo "built build/version.dll"
+
+# The installer: a small GUI that copies version.dll (kept next to it) into the game folder.
+x86_64-w64-mingw32-windres installer/installer.rc -O coff -o build/obj/installer_res.o
+$CXX -std=c++17 -O2 -municode -mwindows -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00 -DNOMINMAX \
+  installer/installer.cpp build/obj/installer_res.o -o build/DirtTownModInstaller.exe \
+  -static -s -lcomctl32 -lole32 -luuid -lshell32
+echo "built build/DirtTownModInstaller.exe"
