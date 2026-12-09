@@ -390,7 +390,7 @@ function updateLists() {
   $("slist").replaceChildren(...S.spots.map(s => row("background:#50dcff;transform:rotate(45deg)", s.name || "Spot", dist(s.x, s.z), s.x, s.z)));
   $("wlist").replaceChildren(...S.waypoints.points.map((p, i) => row("background:#40e0ff;border-radius:50%", "Waypoint " + (i + 1), dist(p[0], p[1]), p[0], p[1])));
   if (!S.spots.length) $("slist").innerHTML = '<div class="stat">None on this map.</div>';
-  if (!S.waypoints.points.length) $("wlist").innerHTML = '<div class="stat">None. Press F6 in game, or right-click the map.</div>';
+  if (!S.waypoints.points.length) { $("wlist").innerHTML = '<div class="stat">None. Press <span id="wkey"></span> in game, or right-click the map.</div>'; $("wkey").textContent = S.waypoint_key || "F6"; }
 }
 
 function toast(t) {

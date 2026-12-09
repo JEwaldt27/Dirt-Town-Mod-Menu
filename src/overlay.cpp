@@ -1,6 +1,7 @@
 // D3D12 overlay. The game renders through SDL3's GPU API on Direct3D 12.
 // We hook IDXGISwapChain::Present / Present1 to draw our own Dear ImGui on top, and
 // ID3D12CommandQueue::ExecuteCommandLists to learn which queue the game presents with.
+#include "keys.h"
 #include "overlay.h"
 #include "log.h"
 #include "menu.h"
@@ -112,12 +113,13 @@ bool IsInputMessage(UINT msg)
 
 LRESULT CALLBACK HookedWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    if (msg == WM_KEYDOWN && !(lp & (1 << 30)) && (wp == VK_INSERT || wp == VK_F7)) {
+    if (KeysCapture(msg, wp)) return 0; // a key being bound in the menu's Keys section
+    if (msg == WM_KEYDOWN && !(lp & (1 << 30)) && (KeyIs(KEY_MENU, (unsigned)wp) || KeyIs(KEY_MENU_ALT, (unsigned)wp))) {
         MenuToggle();
         return 0;
     }
-    // F6: waypoint where you are; Shift+F6: remove the last one (F6 is free in the game's bindings).
-    if (msg == WM_KEYDOWN && !(lp & (1 << 30)) && wp == VK_F6) {
+    // Waypoint key (F6, or F5 under the Mod Loader): one where you are; with Shift: remove the last.
+    if (msg == WM_KEYDOWN && !(lp & (1 << 30)) && KeyIs(KEY_WAYPOINT, (unsigned)wp)) {
         if (GetKeyState(VK_SHIFT) & 0x8000)
             WaypointsRemoveLast();
         else

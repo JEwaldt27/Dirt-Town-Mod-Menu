@@ -11,7 +11,8 @@ static wchar_t g_dir[MAX_PATH];
 void LogInit(void* module)
 {
     wchar_t game_dir[MAX_PATH];
-    GetModuleFileNameW((HMODULE)module, game_dir, MAX_PATH);
+    (void)module; // under the Mod Loader we live in mods\mod_menu: keep the files by the game anyway
+    GetModuleFileNameW(nullptr, game_dir, MAX_PATH);
     wchar_t* slash = wcsrchr(game_dir, L'\\');
     if (slash) *(slash + 1) = 0;
 

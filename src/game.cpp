@@ -17,6 +17,9 @@
 #include "teleport.h"
 #include "speed.h"
 #include "waypoints.h"
+#include "shop.h"
+#include "weather.h"
+#include "blast.h"
 #include <windows.h>
 #include <MinHook.h>
 #include <atomic>
@@ -99,6 +102,9 @@ void HookedTick(void* state, void* a2, void* a3, void* a4)
         TeleportOnTick(state);
         WaypointsTick(state, TeleportGroundHeight());
         SpeedOnTick(state);
+        ShopOnTick(state);
+        WeatherOnTick(state);
+        BlastOnTick(state);
     }
     g_orig_tick(state, a2, a3, a4);
 }

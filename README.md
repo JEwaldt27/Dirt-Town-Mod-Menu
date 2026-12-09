@@ -11,9 +11,17 @@ An in-game mod menu for **Dirt Town**. Press **Insert** (or **F7**) in game to o
   points.
 - **Live map:** a full-size map of the site in your web browser, kept up to date while you play.
   Put it on a second monitor.
+- **Shop:** buy the game's own machines at the forward station (another dozer, a second
+  excavator…), at prices you set, or make everything free.
+- **World:** the season, the weather (rain, snow, temperature) and the time of day, held at an
+  hour or running as a day and night cycle.
+- **Drilling and dynamite:** more charges at once, no firing delay or safety distance, faster
+  drilling, deeper holes, longer reach, bigger blasts and harder throws.
 
-It is a single `version.dll` that you drop next to the game's exe. It doesn't modify any game
-files, and you uninstall it by deleting that DLL.
+It is a single `version.dll` that you drop next to the game's exe, or a mod for the
+[Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader) if you use that. It doesn't
+modify any game files, and you uninstall it by deleting that DLL. The version is on the menu's
+title bar, and the menu tells you when a new release is out.
 
 > **Unofficial.** This project is not made, endorsed or supported by the developers of Dirt Town.
 > Please don't report bugs you hit while it is installed to them: remove the DLL and check the
@@ -122,10 +130,63 @@ files, and you uninstall it by deleting that DLL.
 - Routes are kept **per map and per game save**, like saved spots, and follow a new game's spots onto
   its save file the first time it saves.
 
+### Shop (Money tab)
+- **Sell the game's machines at the station:** puts the machines the game has but never sells on
+  the forward station's board: excavator, crawler dozer, large wheel loader, articulated hauler,
+  pickup truck, hooklift truck, tipper body, dirt bike, wheeled crusher and track feeder. Buy as
+  many as you like; they're delivered and owned like anything else you buy.
+- **Prices:** each machine has its own price (a dozer is $160,000 by default). Change them under
+  **Prices** and press **Apply prices**; **Defaults** puts them back.
+- **Everything is free:** every price on the board is $0 while it's on.
+- Turn either off and the shop goes back to normal. What you bought stays yours.
+- Only machines that are in the game's files. Machines the developers cut (tractor, snowmobile…)
+  have no models in the game, so they aren't offered.
+- Changes show the next time the station's board opens. Under the Mod Loader, its mods' shop
+  items stay in, and a machine a mod already sells isn't added twice.
+
+### World: weather and time of day
+- **Now:** the season, air temperature, rain (mm/h), snowfall (m/h) and how wet the ground is.
+- **Set season:** summer, fall, winter or spring, through the game's own routine, so you get that
+  season's temperature and its rain or snow the way the game would choose them.
+- **Set the weather myself:** holds temperature, rain and snowfall at your figures, with presets:
+  **Clear**, **Shower**, **Downpour**, **Snow**, **Blizzard**. **Hold ground wetness** also fixes
+  how muddy the ground is (0 dry, 1 soaked). Untick it and the season's own weather comes back.
+- **Time of day:**
+  - **The site's own:** the game decides (by default the sun stands still at the site's hour).
+  - **Hold at an hour:** any hour, with **Dawn / Morning / Noon / Evening / Dusk / Night** buttons.
+  - **Day and night cycle:** a whole day takes 1 to 240 real minutes. It starts from the hour on
+    screen, so the light doesn't jump.
+
+### World: drilling and dynamite
+Each is a checkbox with its own slider, and shows the site's figure next to the game's own:
+
+| Setting | Range | Game's own |
+|---|---|---|
+| More charges at once | 1 – 200 | 3 |
+| Firing delay | 0 – 10 s | 1 s |
+| Safety distance | 0 – 50 m | 10 m |
+| Faster drilling | 1× – 50× (50× = instant) | 20 s a hole |
+| Hole depth | 0.5 – 10 m | 1.5 m |
+| Drill reach | 1 – 20 m | 2.5 m |
+| Bigger blasts (blast radius and crater) | 0.25× – 5× | 1× |
+| Harder throws (throw speed and top speed) | 0.25× – 5× | 1× |
+
+Turn a setting off and the site's own figure comes back. All of these, and the shop and weather
+settings, are remembered between launches.
+
+### Menu: version, keys and updates
+- The version is on the title bar (**Dirt Town Mod Menu v1.5.0**).
+- **Keys** (at the bottom of the menu): click a key and press another to rebind it (Esc cancels),
+  **X** clears it, **Reset** puts the defaults back.
+- **Update check:** when the game starts, the mod asks GitHub for its latest release and, under
+  the Mod Loader, the loader's latest version. If either is newer, a notice shows at the top of the
+  screen for 20 seconds and the menu shows a **Download** button. Turn it off in **Updates**. It
+  only sends an ordinary request to GitHub; nothing about you or your game is sent.
+
 ### Status
 
 All features have been tested and work in Dirt Town 0.1.0, build `9b728dc85f75` (the update of
-2026-12-07).
+2026-12-07), both on their own and under the Dirt Town Mod Loader 2.3.0.
 
 | Feature | Status |
 |---|---|
@@ -137,6 +198,12 @@ All features have been tested and work in Dirt Town 0.1.0, build `9b728dc85f75` 
 | Mini-map | ✅ Working |
 | Waypoints and hologram | ✅ Working |
 | Live map in a web browser | ✅ Working |
+| Shop: the game's machines, free shop | ✅ Working |
+| Weather and season | ✅ Working |
+| Time of day | ✅ Working |
+| Drilling and dynamite | ✅ Working |
+| Running under the Mod Loader | ✅ Working |
+| Update check | ✅ Working |
 
 Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#contributing).
 
@@ -149,7 +216,8 @@ Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#con
 | Game version | **Dirt Town 0.1.0**, build `9b728dc85f75` (Windows, Steam, updated 2026-12-07). For the earlier build `32f1c090b71d`, use release v1.2.0. |
 | OS | Windows 10 / 11 (64-bit) |
 | Graphics | Direct3D 12, the game's only renderer |
-| Multiplayer | Use **single-player or as the host**. As a client, the host owns money and positions and will override your changes. |
+| Multiplayer | Use **single-player or as the host**. As a client, the host owns money, positions, the shop and the weather, and will override your changes. |
+| Dirt Town Mod Loader | Optional. With [the Mod Loader](https://github.com/veilednet/DirtTownModLoader) 2.0 or later installed, the menu runs as one of its mods (tested with 2.3.0). |
 
 **After a game update:** the mod finds everything by byte pattern rather than fixed addresses, so
 small updates often keep working. If an update changes code the mod relies on, **only that feature
@@ -172,6 +240,10 @@ The game's version string doesn't always change with an update (the 2026-12-07 u
 4. Click **Install**.
 5. Start the game, load a site, and press **Insert**.
 
+Using the [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader)? Install the
+loader first, then run the installer as above: it sees the loader and installs the menu as one of
+its mods (see below).
+
 The installer isn't code-signed, so Windows SmartScreen may say *"Windows protected your PC"* the
 first time. Click **More info → Run anyway**. Or install by hand instead (below).
 
@@ -188,19 +260,37 @@ first time. Click **More info → Run anyway**. Or install by hand instead (belo
   running, and asks before replacing a `version.dll` that belongs to something else (kept as
   `version.dll.bak` and put back on uninstall).
 - If the folder needs administrator rights, it asks once and runs only the copy as admin.
+- **With the Mod Loader:** the loader is also a `version.dll`, so the two can't both sit next to
+  the game. When the installer finds the loader there, it leaves it alone and installs the menu as a
+  loader mod instead: `mods\mod_menu\DirtTownModMenu.dll` (the same file, renamed) and a
+  `mod.toml`. **Uninstall** removes it from either place.
+
+### With the Dirt Town Mod Loader
+The menu is the same DLL either way: named `version.dll` it loads itself; named anything else it
+expects the loader to start it. Under the loader:
+- your spots, waypoints, settings and log stay in `Mod Menu Files` next to `dirttown.exe`, as before;
+- the waypoint key starts on **F5**, because the loader's inspector uses F6 (and its spawner F10);
+- the menu's footer says which loader version it runs under, and the update check covers the
+  loader too.
+
+To install by hand, create `mods\mod_menu` in the game folder and put `DirtTownModMenu.dll` (the
+`version.dll` renamed) and the `mod.toml` from the release in it.
 
 ### Installing by hand
 1. Find the game folder: in Steam, right-click **Dirt Town → Manage → Browse local files**.
-2. Copy `version.dll` into that folder, next to `dirttown.exe`.
+2. Copy `version.dll` into that folder, next to `dirttown.exe` (or into `mods\mod_menu` under the
+   Mod Loader, as above).
 
 ### Uninstalling
-Run the installer and click **Uninstall**, or delete `version.dll` from the game folder. You can
+Run the installer and click **Uninstall**, or delete `version.dll` from the game folder (or the
+`mods\mod_menu` folder under the Mod Loader). You can
 also delete the `Mod Menu Files` folder; it holds the mod's log, your saved spots and waypoints,
 and its settings.
 
 ### Is this safe?
 - Dirt Town has no anti-cheat. The mod only changes the game's memory while it runs and never
-  touches the game's files or your save files.
+  touches the game's files or your save files. The shop and blasting settings change the game's
+  copies of its data in memory, never `data.pack`.
 - Any change the mod makes (like extra money) ends up in your save once the game saves.
   That's the point, but it's also why you should keep a backup.
 - `version.dll` is a common way to load mods. Only use a copy you built yourself or got from a
@@ -213,8 +303,10 @@ and its settings.
 | Key | Action |
 |---|---|
 | **Insert** or **F7** | Open / close the menu |
-| **F6** | Place a waypoint where you are |
-| **Shift+F6** | Remove the last waypoint |
+| **F6** (**F5** under the Mod Loader) | Place a waypoint where you are |
+| **Shift** + that key | Remove the last waypoint |
+
+All three can be changed in **Keys** at the bottom of the menu.
 
 While the menu is open it takes the mouse and keyboard, so the game doesn't react to your
 clicks and typing. Close it to play.
@@ -233,7 +325,8 @@ clicks and typing. Close it to play.
 - The waypoint hologram is drawn **on top of everything**: the overlay can't tell what's in front
   of what, so you see the route through hills and machines.
 - F6 was chosen because the game binds nothing to it. F7 also opens the game's developer replay
-  key (`dev.replay`); use Insert if that gets in the way.
+  key (`dev.replay`); use Insert if that gets in the way, or rebind it.
+- The shop's changes show the next time you open the station's board; close and reopen it.
 
 ---
 
@@ -250,7 +343,7 @@ Dirt Town\
     ├── mod-menu.prev.log    ← the previous launch's log (kept so a crash's log survives)
     ├── mod-menu-spots.txt   ← your saved teleport spots
     ├── mod-menu-waypoints.txt ← your waypoint routes
-    ├── mod-menu-settings.ini ← mini-map, waypoint and live map settings
+    ├── mod-menu-settings.ini ← all the menu's settings
     └── live-map.html        ← opens the live map in your browser
 ```
 
@@ -298,8 +391,18 @@ Valley | <save file name>	116.210	158.670
 ### `mod-menu-settings.ini`
 The mini-map's settings (`enabled`, `size`, `range`, `corner`, `opacity`, `machines`, `spots`)
 under `[minimap]`, and the hologram's (`show`, `loop`, `chevrons`, `labels`, `width`, `beam`,
-`distance`, `red`, `green`, `blue`) under `[waypoints]`, and the live map's (`enabled`, `port`)
-under `[livemap]`. Delete it to go back to the defaults.
+`distance`, `red`, `green`, `blue`) under `[waypoints]`, the live map's (`enabled`, `port`)
+under `[livemap]`, and:
+
+| Section | Keys |
+|---|---|
+| `[keys]` | `menu`, `menu_alt`, `waypoint` (Windows virtual-key codes) |
+| `[updates]` | `check` |
+| `[shop]` | `machines`, `free`, `price_<machine>` |
+| `[world]` | `hold_weather`, `temperature`, `rain`, `snowfall`, `hold_wetness`, `wetness`, `time_mode` (0 the site's, 1 held, 2 cycle), `hour`, `day_minutes` |
+| `[blasting]` | `<setting>_on` and its value: `charges`, `fire_s`, `safe_m`, `drill_speed`, `depth`, `reach`, `blast_size`, `throw` |
+
+Delete it to go back to the defaults.
 
 ### `live-map.html`
 A small page that sends your browser to the live map's address (`http://127.0.0.1:<port>/`). Open
@@ -321,6 +424,10 @@ it or bookmark the address, whichever is easier. Rewritten at each launch.
 | The Map tab says the port is in use | Another program has port 8765. Type another port (1024–65535) next to the checkbox; the page address changes to match. |
 | The live map's terrain is empty or patchy | It's filled in a pass at a time, as on the mini-map; give it a few seconds after loading a site. |
 | Money changes but goes back | Are you a client in multiplayer? The host's balance wins. |
+| The shop doesn't show the new machines | Close the station's board and open it again. Check the `shop:` lines in the log. |
+| The weather goes back to the season's | Is **Set the weather myself** ticked? In multiplayer, the host's weather wins. |
+| The update notice keeps coming | Install the new release, or untick the check in **Updates**. |
+| Under the Mod Loader, nothing happens | Is `mods\mod_menu\DirtTownModMenu.dll` there with its `mod.toml`? `mods\modloader.log` says whether the loader started it. |
 | Saved spots say "Waiting to see which map and save are loaded" | Load a save or site again. The mod learns the map and save from the game's load messages. |
 | Spots show under the wrong map or save | Please open an issue with your log. The `spots:` lines show what was detected. |
 | The game crashes with the mod installed | Remove `version.dll` and check whether it still crashes. If not, open an issue with your `mod-menu.prev.log` (the log from the session that crashed) and the game's own crash report (the `crash_….zip` it offers to show you). |
@@ -505,7 +612,52 @@ terrain keeps being sampled even with the mini-map turned off. Requests are refu
 `Host` is `127.0.0.1` or `localhost` on the right port (which blocks DNS rebinding), and actions are
 refused unless the `Origin` is the page itself, so other websites can't drive the game.
 
-### 11. Drawing the menu: D3D12 overlay
+### 11. The shop
+The game reads `data/shop.toml` once, the first time anything asks for a price, into a list of
+rows (name, tagline, price) it keeps for good. The station's board walks that list and shows each
+row the site's ship list allows (`ship.toml [items]` already lists the dozer, excavator, hauler…),
+and ordering a catalog row that has a price there is a purchase.
+
+So to sell more, the mod builds the list again: it reads `shop.toml` through the game's own file
+reader (under the Mod Loader that includes its mods' rows), adds a row per machine, parses it with
+the game's own parser, and puts the new list in place of the old one on the game thread. "Free"
+sets each row's price to 0. Off again, the list is rebuilt from the file alone. The old list is
+left allocated (a few KB per change), because the game may hold a pointer into it that frame.
+
+### 12. Weather and time of day
+**Weather** lives in the site: temperature, rain, snowfall, ground wetness and the season, set by
+the game's season routine (the one that logs `season: %s chosen at tick …`). **Set season** calls
+that routine. **Set the weather myself** writes the figures every tick, which is what the game's
+own `site_set weather` row does for a site that sets its weather.
+
+**The sun** is placed by a routine that turns an hour into the light's direction. It takes the
+renderer's copy of `look.toml` (`[sun] hour`, `day_minutes`, which is 0, so the sun stands still)
+and a mode in which it uses a fixed hour instead. The mod hooks it and, while you set the time,
+passes a copy of those settings in that mode with your hour, so the game's own settings are never
+written. The cycle's hour comes from the real clock.
+
+### 13. Drilling and dynamite
+`rock.toml`'s `[belt]` (the drill and the charges) and `[blast]` are read into the site when it
+loads. The game's dev tuning panel edits them there with a slider per figure, labelled with its
+`rock.toml` name, and the mod checks each offset it uses against that panel at start: the panel's
+`lea rdx, [rbx+offset]` next to `lea rcx, [name]`. While a setting is on, its figure is written
+every tick; the site's own figure is kept and put back when it goes off, or taken again when a
+site loads.
+
+### 14. Running under the Mod Loader
+The Mod Loader is itself a `version.dll`, and loads code mods from `mods\<mod>\*.dll` on a thread
+of its own. The menu checks its own file name: `version.dll` means it was loaded by Windows (it
+forwards the `version.dll` functions as before); any other name means the loader started it, so it
+doesn't forward anything and asks the loader's `ModLoaderApi` for its version. Everything else is
+the same. The two don't hook the same game code.
+
+### 15. Update check
+On a background thread, with WinHTTP, the mod asks the GitHub API for this repository's latest
+release. Under the Mod Loader it also reads `LOADER_VERSION` from the loader's source on GitHub and
+its latest release, and takes the newer (its releases sometimes lag behind the source). Nothing
+blocks the game, and a failed check just says so in the Updates section.
+
+### 16. Drawing the menu: D3D12 overlay
 The game renders through SDL3's GPU API on Direct3D 12. `src/overlay.cpp` creates a throwaway
 device and swapchain just to read their vtables, then hooks:
 
@@ -551,6 +703,12 @@ previous build's values are in the git history of this file.
 | `0x1407EB510` | `WorldToScreen(Camera*, const double pos[4], float w, float h, float out[2]) → bool` |
 | `0x140F43EE0` | Client constructor (play loop and editor). **Hooked** to catch the play client. |
 | `0x14083EB20` | Level editor frame function. **Hooked** for the editor's camera. |
+| `0x1400B8B30` | The shop list: loads `shop.toml` once, returns `std::vector<Row>` (rows of `0x48`: name, tagline, price `float` at `+0x40`) |
+| `0x1400B7420` | Parses `shop.toml` text into that vector |
+| `0x1413431C0` | The game's data file reader, `(const std::string* path, std::string* out) → bool` (the Mod Loader hooks it) |
+| `0x141332C80` | The data folder, `→ const std::string*` |
+| `0x140CB3EF0` | Season routine, `(State*, uint8 season)`: 0 summer, 1 fall, 2 winter, 3 spring |
+| `0x140BE8DD0` | Sun, `(out, Look*, float seconds, float)`. **Hooked.** |
 
 ### State object fields
 
@@ -571,6 +729,12 @@ previous build's values are in the git history of this file.
 | `+0x48C0` | struct | Physics system |
 | `+0x2B18` … `+0x2B24` | `int32` ×4 | Map rectangle in cells: x, z, width, height |
 | `+0x38FC` | `float` | Cell size in metres |
+| `+0x814` / `+0x868` / `+0x80C` / `+0x86C` | `float` | Air temperature (C), rain (mm/h), snowfall (m/h), ground wetness |
+| `+0x88C` | `uint8` | Season |
+| `+0x95C` | `uint8` | A shower or snow spell is on |
+| `+0x59D8` … `+0x5A4C` | struct | `rock.toml [blast]`: radius `+0x59D8`, throw_speed `+0x59DC`, crater_radius `+0x5A04`, crater_depth `+0x5A08`, launch_max `+0x5A24` |
+| `+0x114FC` … `+0x11520` | struct | `rock.toml [belt]`: reach, depth, drill_s, soft_speed, pick_radius, fire_s, safe_m, max_charges (`int32`, `+0x11518`), wet_m, gone_m |
+| `+0x16A58` | `uint32` | Tick counter |
 
 ### Machine and camera fields
 
@@ -591,6 +755,15 @@ previous build's values are in the git history of this file.
 | `+0x10` | `walk.acceleration` |
 | `+0x14` | `walk.run` (factor) |
 | `+0x18` | `walk.sprint` (factor) |
+
+### `look.toml` (the renderer's copy)
+
+| Offset | Meaning |
+|---|---|
+| `+0x00` | `sun.hour` |
+| `+0x0C` | `sun.day_minutes` (0: the sun stands still) |
+| `+0x71C` | Mode: `1` uses the fixed hour at `+0x720` |
+| `+0x72C` | The site's own hour (NaN: none) |
 
 ### Walker fields
 
@@ -643,7 +816,10 @@ Lessons from the 2026-12-07 update, which broke five patterns:
 
 ```
 .
-├── build.sh              Build script (MinGW-w64): the mod and the installer
+├── build.sh              Build script (MinGW-w64): the mod, its Mod Loader package and the installer
+├── VERSION               The mod's version (title bar, mod.toml)
+├── loader/
+│   └── mod.toml          The Mod Loader's manifest for the menu
 ├── installer/
 │   ├── installer.cpp     The installer: find the game, install, update, uninstall
 │   ├── installer.rc      Resources (the manifest)
@@ -663,6 +839,12 @@ Lessons from the 2026-12-07 update, which broke five patterns:
 │   ├── livemap.cpp/.h    Live map: local HTTP server, state and terrain for the page
 │   ├── livemap.html      The live map page (built into the DLL)
 │   ├── overlay.cpp/.h    D3D12 overlay, input capture
+│   ├── shop.cpp/.h       The station shop: the game's machines, free shop
+│   ├── weather.cpp/.h    Season, weather and the time of day (the World tab)
+│   ├── blast.cpp/.h      Drilling and dynamite figures
+│   ├── loadermode.cpp/.h Running as a Mod Loader mod
+│   ├── keys.cpp/.h       Rebindable keys
+│   ├── updates.cpp/.h    The update check
 │   ├── menu.cpp/.h       The ImGui menu
 │   └── log.cpp/.h        mod-menu.log and the "Mod Menu Files" folder
 └── third_party/
@@ -699,6 +881,10 @@ When reporting a problem, please include:
 - [MinHook](https://github.com/TsudaKageyu/minhook) by Tsuda Kageyu, BSD 2-Clause License.
 
 Their licenses are in their submodule folders.
+
+Thanks to the [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader) (MIT): its
+source showed where the game reads its data files, which is how the shop works. None of its code
+is included here.
 
 Dirt Town and its assets belong to their developers. This repository contains no game code
 or assets, only the mod's own source.

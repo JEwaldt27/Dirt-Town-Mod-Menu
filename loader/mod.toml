@@ -1,0 +1,9 @@
+# Dirt Town Mod Menu as a code mod of the Dirt Town Mod Loader (2.0 or later).
+#   DirtTownModMenu.dll   the mod menu: the same file as its stand-alone version.dll
+# Its spots, waypoints, settings and log stay in "Mod Menu Files" next to dirttown.exe.
+name = "Dirt Town Mod Menu"
+version = "1.5.0"                # build.sh sets this from the VERSION file
+author = "JEwaldt27"
+description = "In-game menu (Insert): money, a shop with the game's machines, weather and time of day, drilling and dynamite, run speed, teleports, saved spots, a mini-map, waypoints with a hologram, and a live map in the browser."
+loader = "2.0"
+enabled = true

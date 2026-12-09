@@ -1,3 +1,4 @@
+#include "keys.h"
 #include "waypoints.h"
 #include "camera.h"
 #include "log.h"
@@ -480,10 +481,13 @@ void WaypointsTab()
         g_dirty = true;
     }
 
-    if (ImGui::Button("Add at my position (F6)")) WaypointsAddHere();
+    char add[64], rem[64];
+    snprintf(add, sizeof add, "Add at my position (%s)###add", KeyLabel(KEY_WAYPOINT));
+    snprintf(rem, sizeof rem, "Remove last (Shift+%s)###remove", KeyLabel(KEY_WAYPOINT));
+    if (ImGui::Button(add)) WaypointsAddHere();
     ImGui::SameLine();
     ImGui::BeginDisabled(v.points.empty());
-    if (ImGui::Button("Remove last (Shift+F6)")) WaypointsRemoveLast();
+    if (ImGui::Button(rem)) WaypointsRemoveLast();
     ImGui::SameLine();
     if (ImGui::Button("Clear all")) ImGui::OpenPopup("Clear waypoints?");
     ImGui::EndDisabled();
@@ -497,7 +501,8 @@ void WaypointsTab()
 
     ImGui::Text("%zu waypoint(s), route %.0f m", v.points.size(), v.length);
     if (v.points.empty()) {
-        ImGui::TextDisabled("Press F6 in game to drop a waypoint where you are,\nor right-click the mini-map (with this menu open).");
+        ImGui::TextDisabled("Press %s in game to drop a waypoint where you are,\nor right-click the mini-map (with this menu open).",
+                            KeyLabel(KEY_WAYPOINT));
     } else {
         float row_h = ImGui::GetFrameHeightWithSpacing();
         float hgt = std::min<float>((float)v.points.size(), 8.f) * row_h + ImGui::GetStyle().WindowPadding.y * 2;
