@@ -29,8 +29,28 @@ title bar, and the menu tells you when a new release is out.
 
 ---
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><a href="docs/screenshots/tab-1-Money.png"><img src="docs/screenshots/tab-1-Money.png" width="260" alt="Money tab with the shop"></a><br><b>Money</b> and the shop</td>
+    <td align="center"><a href="docs/screenshots/tab-4-World.png"><img src="docs/screenshots/tab-4-World.png" width="260" alt="World tab"></a><br><b>World:</b> weather, time, dynamite</td>
+    <td align="center"><a href="docs/screenshots/tab-3-Teleport.png"><img src="docs/screenshots/tab-3-Teleport.png" width="260" alt="Teleport tab"></a><br><b>Teleport</b></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/tab-5-Waypoints.png"><img src="docs/screenshots/tab-5-Waypoints.png" width="260" alt="Waypoints tab"></a><br><b>Waypoints</b></td>
+    <td align="center"><a href="docs/screenshots/tab-6-Map.png"><img src="docs/screenshots/tab-6-Map.png" width="260" alt="Map tab"></a><br><b>Map</b> and live map</td>
+    <td align="center"><a href="docs/screenshots/tab-2-Player.png"><img src="docs/screenshots/tab-2-Player.png" width="260" alt="Player tab"></a><br><b>Player</b></td>
+  </tr>
+</table>
+
+Click a picture to see it full size. The figures in them are examples.
+
+---
+
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Compatibility](#compatibility)
 - [Installing](#installing)
@@ -820,6 +840,7 @@ Lessons from the 2026-12-07 update, which broke five patterns:
 ├── VERSION               The mod's version (title bar, mod.toml)
 ├── loader/
 │   └── mod.toml          The Mod Loader's manifest for the menu
+├── docs/screenshots/     The menu's tabs, for this README
 ├── installer/
 │   ├── installer.cpp     The installer: find the game, install, update, uninstall
 │   ├── installer.rc      Resources (the manifest)
