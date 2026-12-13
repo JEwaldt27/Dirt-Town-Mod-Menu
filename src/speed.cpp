@@ -9,18 +9,32 @@
 #include <windows.h>
 #include <cmath>
 #include <mutex>
+#include <vector>
 
 namespace {
 
 // run factor in the walker's target-speed calculation (walk speed comes from the next one)
+// (the registers after the first two instructions changed in 0.2.0, so they are wildcards)
 const char* kRunSpeedSig =
-    "C5 FA 10 8B ?? ?? ?? ?? C5 CA 5F C1 C4 41 18 57 E4 C5 7A 10 9B ?? ?? ?? ?? "
-    "C4 C1 78 2F E4 0F 86";
+    "C5 FA 10 8B ?? ?? ?? ?? C5 CA 5F C1 C4 41 ?? 57 ?? C5 7A 10 ?? ?? ?? ?? ?? "
+    "C4 C1 78 2F ?? 0F 86";
 // walk speed, then acceleration
 const char* kSpeedAccelSig =
-    "C5 FA 10 8B ?? ?? ?? ?? C5 FA 10 05 ?? ?? ?? ?? C5 7A 5F E1 C5 BA 59 83 ?? ?? ?? ??";
+    "C5 FA 10 8B ?? ?? ?? ?? C5 FA 10 05 ?? ?? ?? ?? C5 7A 5F ?? C5 ?? 59 83 ?? ?? ?? ??";
 // sprint factor (the branch taken when sprint is held)
 const char* kSprintSig = "C5 FA 10 8B ?? ?? ?? ?? C5 CA 5F C1 E9";
+
+// The same three with the state in r14 (a longer encoding: offsets at +5), from the 2026-12-13 build:
+//   vmovss xmm1, [r14+RUN]; vmaxss xmm0, xmm6, xmm1; vmovss xmm10, [r14+..]
+//   vmovss xmm1, [r14+SPEED]; vmovss xmm0, [rip+..]; vmaxss; vxorps; vmulss xmm0, xmm9, [r14+ACCEL]
+//   vmovss xmm1, [r14+SPRINT]; vmaxss xmm0, xmm6, xmm1; jmp
+struct SpeedSigs { const char* run; int run_at; const char* speed; int speed_at, accel_at; const char* sprint; int sprint_at; };
+const SpeedSigs kSpeedSigs[] = {
+    { kRunSpeedSig, 4, kSpeedAccelSig, 4, 24, kSprintSig, 4 },
+    { "C4 C1 7A 10 8E ?? ?? ?? ?? C5 CA 5F C1 C4 41 7A 10 96", 5,
+      "C4 C1 7A 10 8E ?? ?? ?? ?? C5 FA 10 05 ?? ?? ?? ?? C5 7A 5F ?? C5 ?? 57 ?? C4 C1 ?? 59 86 ?? ?? ?? ??", 5, 30,
+      "C4 C1 7A 10 8E ?? ?? ?? ?? C5 CA 5F C1 E9", 5 },
+};
 
 uint32_t g_speed_off = 0, g_accel_off = 0, g_run_off = 0, g_sprint_off = 0;
 bool g_found = false;
@@ -48,19 +62,25 @@ float g_run = 0.f, g_sprint = 0.f;
 
 bool SpeedInit()
 {
-    auto rs = SigFindAll(kRunSpeedSig);
-    auto sa = SigFindAll(kSpeedAccelSig);
-    auto sp = SigFindAll(kSprintSig);
-    if (rs.size() != 1 || sa.size() != 1 || sp.size() != 1) {
-        Log("speed: signatures matched %zu/%zu/%zu times, need 1 each -- disabled", rs.size(), sa.size(), sp.size());
+    const SpeedSigs* use = nullptr;
+    std::vector<uint8_t*> rs, sa, sp;
+    for (const auto& v : kSpeedSigs) {
+        rs = SigFindAll(v.run);
+        sa = SigFindAll(v.speed);
+        sp = SigFindAll(v.sprint);
+        if (rs.size() == 1 && sa.size() == 1 && sp.size() == 1) { use = &v; break; }
+        Log("speed: signatures matched %zu/%zu/%zu times, need 1 each", rs.size(), sa.size(), sp.size());
+    }
+    if (!use) {
+        Log("speed: disabled");
         return false;
     }
-    g_run_off = SigU32(rs[0] + 4);
-    g_speed_off = SigU32(sa[0] + 4);
-    g_accel_off = SigU32(sa[0] + 24);
-    g_sprint_off = SigU32(sp[0] + 4);
+    g_run_off = SigU32(rs[0] + use->run_at);
+    g_speed_off = SigU32(sa[0] + use->speed_at);
+    g_accel_off = SigU32(sa[0] + use->accel_at);
+    g_sprint_off = SigU32(sp[0] + use->sprint_at);
     // Sanity: both sites must read the same walk.speed, and the fields sit together.
-    if (SigU32(sa[0] + 4) != g_speed_off || g_accel_off != g_speed_off + 4 || g_run_off != g_speed_off + 8 ||
+    if (g_accel_off != g_speed_off + 4 || g_run_off != g_speed_off + 8 ||
         g_sprint_off != g_speed_off + 12) {
         Log("speed: offsets don't line up (speed 0x%X accel 0x%X run 0x%X sprint 0x%X) -- disabled", g_speed_off,
             g_accel_off, g_run_off, g_sprint_off);

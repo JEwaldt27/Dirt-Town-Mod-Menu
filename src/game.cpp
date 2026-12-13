@@ -30,16 +30,18 @@
 
 namespace {
 
-// The per-tick update, found through its caller (the same bytes in builds 32f1c090b71d
-// and 9b728dc85f75, while the tick's own prologue changed):
-//   mov rax,[rcx+8]; movzx edx, byte [rax+X]; mov [rsp+0x27],dl; call ..;
+// The per-tick update, found through its caller (the same bytes in builds 32f1c090b71d,
+// 9b728dc85f75 and 0.2.0 5c25db8fe242 but for the stack slot, while the tick's own prologue changed):
+//   mov rax,[rcx+8]; movzx edx, byte [rax+X]; mov [rsp+??],dl; call ..;
 //   mov rcx,[rsi+8]; mov rdi,rax; call TICK  (rel32 at +28)
 const char* kTickCallSig =
-    "48 8B 41 08 0F B6 90 ?? ?? ?? ?? 88 54 24 27 E8 ?? ?? ?? ?? 48 8B 4E 08 48 89 C7 E8 ?? ?? ?? ??";
-// The tick itself starts with eight pushes and a frame, and reads the same byte [rcx+X]
-// as its caller: movzx eax, byte [rcx+X]; mov rbx, rcx
+    "48 8B 41 08 0F B6 90 ?? ?? ?? ?? 88 54 24 ?? E8 ?? ?? ?? ?? 48 8B 4E 08 48 89 C7 E8 ?? ?? ?? ??";
+// The tick itself starts with eight pushes and a frame, and early on reads the same byte as its
+// caller: movzx eax, byte [rcx+X]
 const char* kTickPrologueSig = "41 57 41 56 41 55 41 54 55 57 56 53 48 81 EC";
-const char* kTickFlagSig = "0F B6 81 ?? ?? ?? ?? 48 89 CB";
+const char* kTickFlagSig = "0F B6 81 ?? ?? ?? ??";
+// Near its end it counts the tick: add dword [rbx+X], 1 (or [r11+X], 41 83 83: the same bytes after 41)
+const char* kTickCountSig = "83 83 ?? ?? ?? ?? 01";
 
 // The sale: vaddsd xmm0,xmm0,[rbx+BAL] ; vmovsd [rbx+BAL],xmm0 ; vmovsd xmm0,[rbx+EARNED]
 const char* kSaleSig =
@@ -66,7 +68,7 @@ double g_seen_earned = 0.0;
 int g_seen_tick = 0;
 ULONGLONG g_last_tick_ms = 0;
 
-constexpr uint32_t kTickOff = 0x164D8; // only used for display
+uint32_t g_tick_off = 0; // the tick counter, only used for display (0: not found)
 
 void HookedTick(void* state, void* a2, void* a3, void* a4)
 {
@@ -94,7 +96,7 @@ void HookedTick(void* state, void* a2, void* a3, void* a4)
         }
         g_seen_balance = *balance;
         g_seen_earned = *(double*)(s + g_earned_off);
-        g_seen_tick = *(int*)(s + kTickOff);
+        g_seen_tick = g_tick_off ? *(int*)(s + g_tick_off) : 0;
         g_last_tick_ms = GetTickCount64();
     }
     if (state) {
@@ -139,13 +141,15 @@ bool GameInit()
         return false;
     }
     uint8_t* tick = SigRel32(calls[0] + 28);
-    auto flag = SigFindIn(kTickFlagSig, tick, tick + 0x60);
+    auto flag = SigFindIn(kTickFlagSig, tick, tick + 0xA0);
     if (SigFindIn(kTickPrologueSig, tick, tick + 15).size() != 1 || flag.size() != 1 ||
         SigU32(flag[0] + 3) != SigU32(calls[0] + 7)) {
         Log("tick function at exe+0x%llX looks different -- money, teleport and speed disabled", SigRva(tick));
         return false;
     }
-    Log("tick function at exe+0x%llX", SigRva(tick));
+    auto count = SigFindIn(kTickCountSig, tick, tick + 0x1000);
+    if (!count.empty()) g_tick_off = SigU32(count[0] + 2);
+    Log("tick function at exe+0x%llX, tick counter at state+0x%X", SigRva(tick), g_tick_off);
 
     if (MH_CreateHook(tick, (void*)&HookedTick, (void**)&g_orig_tick) != MH_OK || MH_EnableHook(tick) != MH_OK) {
         Log("could not hook the tick function");
@@ -157,6 +161,8 @@ bool GameInit()
     Log("tick hooked");
     return true;
 }
+
+unsigned GameTickOffset() { return g_tick_off; }
 
 GameStatus GameGetStatus()
 {

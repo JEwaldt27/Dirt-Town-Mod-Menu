@@ -118,7 +118,7 @@ LRESULT CALLBACK HookedWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         MenuToggle();
         return 0;
     }
-    // Waypoint key (F6, or F5 under the Mod Loader): one where you are; with Shift: remove the last.
+    // Waypoint key (F6): one where you are; with Shift: remove the last.
     if (msg == WM_KEYDOWN && !(lp & (1 << 30)) && KeyIs(KEY_WAYPOINT, (unsigned)wp)) {
         if (GetKeyState(VK_SHIFT) & 0x8000)
             WaypointsRemoveLast();

@@ -6,6 +6,8 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <cstdio>
 
 namespace {
 
@@ -34,6 +36,15 @@ const char* kPlayClientSig =
     "48 89 D9 C7 84 24 ?? ?? ?? ?? 00 00 00 00 48 89 84 24 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 8C 24 ?? ?? ?? ?? C6 83";
 // ...and soon after, setting up its camera: near 0.3 / far 2000 at CAMERA+0x30, then lea rax, [rbx+CAMERA]
 const char* kPlayCameraSig = "48 B8 9A 99 99 3E 00 00 FA 44 48 89 83 ?? ?? ?? ?? 48 8D 83 ?? ?? ?? ??";
+
+// 0.2.0 (5c25db8fe242): the play client is made on the heap by its own function, CREATE(void** out, ...):
+//   mov edx, 0x20; mov rsi, rcx; mov ecx, SIZE; call alloc; xor edx, edx; mov r8d, SIZE; mov rbx, rax; mov rcx, rax; call
+// (0x34 bytes into it), and further on sets the camera's near 0.3 / far 2000 at CAMERA+0x30 and
+// vmovupd [rbx+CAMERA], ymm0. It has one caller, the play loop, and stores the client in *out.
+const char* kPlayCreateSig =
+    "BA 20 00 00 00 48 89 CE B9 ?? ?? ?? ?? E8 ?? ?? ?? ?? 31 D2 41 B8 ?? ?? ?? ?? 48 89 C3 48 89 C1 E8";
+constexpr size_t kPlayCreateHead = 0x34;
+const char* kPlayCameraSig2 = "48 B8 9A 99 99 3E 00 00 FA 44 48 C7 83 ?? ?? ?? ?? 00 00 00 00 48 89 83 ?? ?? ?? ??";
 
 using WorldToScreenFn = bool (*)(void* camera, const double* pos, float w, float h, float* out);
 // All the HUD's arguments are integers or pointers (11 in one build, 13 in the next). We
@@ -64,6 +75,16 @@ void* HookedConstruct(void* client)
     return g_orig_construct(client);
 }
 
+using CreateFn = void* (*)(void** out, void* a2, void* a3, void* a4);
+CreateFn g_orig_create = nullptr;
+
+void* HookedCreate(void** out, void* a2, void* a3, void* a4)
+{
+    void* r = g_orig_create(out, a2, a3, a4);
+    if (out && *out && g_play_client.exchange((uint8_t*)*out) != *out) Log("camera: play client at %p", *out);
+    return r;
+}
+
 // The camera to use now: the editor's while the editor is drawing, else the play loop's.
 uint8_t* LiveCamera()
 {
@@ -92,9 +113,40 @@ uint8_t* One(const char* what, const std::vector<uint8_t*>& hits)
 
 } // namespace
 
+// 0.2.0: the heap-made play client.
+bool PlayCameraInit2()
+{
+    auto hits = SigFindAll(kPlayCreateSig);
+    if (hits.size() != 1) return false;
+    uint8_t* fn = hits[0] - kPlayCreateHead;
+    if (memcmp(fn, "\x41\x57\x41\x56", 4) || SigU32(hits[0] + 9) != SigU32(hits[0] + 22)) {
+        Log("camera: play client maker looks different");
+        return false;
+    }
+    uint32_t size = SigU32(hits[0] + 9);
+    uint8_t* cam = One("play camera", SigFindIn(kPlayCameraSig2, fn, fn + 0x3000));
+    if (!cam) return false;
+    uint32_t off = SigU32(cam + 24) - 0x30;
+    char pat[48];
+    snprintf(pat, sizeof pat, "C5 FD 11 83 %02X %02X %02X %02X", off & 0xFF, (off >> 8) & 0xFF, (off >> 16) & 0xFF,
+             off >> 24);
+    if (off + 0x40 > size || SigFindIn(pat, cam, cam + 0x100).empty()) {
+        Log("camera: play camera layout looks different");
+        return false;
+    }
+    g_play_camera_off = off;
+    if (MH_CreateHook(fn, (void*)&HookedCreate, (void**)&g_orig_create) != MH_OK || MH_EnableHook(fn) != MH_OK) {
+        Log("camera: could not hook the client maker");
+        return false;
+    }
+    Log("camera: play client made at exe+0x%llX (0x%X bytes), camera at client+0x%X", SigRva(fn), size, off);
+    return true;
+}
+
 // The play camera (the one that matters). False = not found.
 bool PlayCameraInit()
 {
+    if (PlayCameraInit2()) return true;
     uint8_t* site = One("play client", SigFindAll(kPlayClientSig));
     if (!site) return false;
     uint8_t* cam = One("play camera", SigFindIn(kPlayCameraSig, site, site + 0x2000));

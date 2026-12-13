@@ -1,5 +1,4 @@
 #include "keys.h"
-#include "loadermode.h"
 #include "log.h"
 #include "imgui.h"
 #include <windows.h>
@@ -56,8 +55,6 @@ thread_local char t_label[KEY_COUNT][32];
 
 void KeysInit()
 {
-    // Under the Mod Loader its inspector has F6, so our waypoint key starts on F5 there.
-    if (LoaderMode()) g_keys[KEY_WAYPOINT].def = VK_F5;
     for (int i = 0; i < KEY_COUNT; ++i) {
         unsigned v = GetPrivateProfileIntW(L"keys", g_keys[i].ini, g_keys[i].def, IniPath().c_str());
         g_keys[i].vk = v < 256 ? v : g_keys[i].def;
@@ -115,6 +112,4 @@ void KeysUI()
     if (g_keys[KEY_MENU].vk == 0 && g_keys[KEY_MENU_ALT].vk == 0)
         ImGui::TextColored(ImVec4(1, .6f, .3f, 1), "With no menu key you can't open the menu again: "
                                                    "delete [keys] in mod-menu-settings.ini to get them back.");
-    if (LoaderMode())
-        ImGui::TextDisabled("The Mod Loader uses F10 (spawner) and F6 (inspector): see mod_configs\\mod_loader.ini.");
 }

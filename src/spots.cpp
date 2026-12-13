@@ -10,11 +10,11 @@
 
 namespace {
 
-// The game's info logger (0x1418F0940): its prologue, then
+// The game's info logger: its prologue (it keeps the format in rdi, or rbx since 0.2.0), then
 //   vsnprintf-like(buf = rsp+0x30, 0x3FF, fmt, va)  -- the call we follow at +70.
 const char* kLoggerSig =
     "41 54 55 57 56 53 48 81 EC ?? ?? ?? ?? 48 8D AC 24 ?? ?? ?? ?? 48 89 94 24 ?? ?? ?? ?? "
-    "48 89 CF BA FF 03 00 00 4C 89 84 24 ?? ?? ?? ?? 49 89 C8 48 8D 4C 24 30 "
+    "48 89 ?? BA FF 03 00 00 4C 89 84 24 ?? ?? ?? ?? 49 89 C8 48 8D 4C 24 30 "
     "4C 89 8C 24 ?? ?? ?? ?? 49 89 E9 48 89 6C 24 28 E8 ?? ?? ?? ??";
 
 using FormatFn = int (*)(char* buf, size_t size, const char* fmt, va_list args);

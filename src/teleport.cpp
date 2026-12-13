@@ -97,10 +97,18 @@ const char* kMachinePosSig = "C5 E5 58 9A ?? ?? ?? ??";
 const char* kDrivableListSig =
     "48 8B 8B ?? ?? ?? ?? 4C 89 4C 24 ?? 4C 89 54 24 ?? 48 89 54 24 ?? E8 ?? ?? ?? ?? "
     "4C 8B 4C 24 ?? 4C 8B 54 24 ?? 48 85 C0";
+// 0.2.0 (5c25db8fe242): the same enter code, with the state in r9 and four values kept:
+//   mov rcx,[r9+DRIVABLE]; mov [rsp+..],r10; mov [rsp+..],r9; mov [rsp+..],r11; mov [rsp+..],rdx; call IsInList
+const char* kDrivableListSig2 =
+    "49 8B 89 ?? ?? ?? ?? 4C 89 54 24 ?? 4C 89 4C 24 ?? 4C 89 5C 24 ?? 48 89 54 24 ?? E8 ?? ?? ?? ?? "
+    "4C 8B 4C 24 ?? 4C 8B 54 24 ?? 48 85 C0";
 // The respawn code reading a machine's position: mov r8,[rax]; lea rcx,[r15+0x20];
-// mov rdx,rax; call [r8+SLOT]
+// mov rdx,rax; call [r8+SLOT]   (SLOT at +13 in both versions)
 const char* kMachineGetPosSig =
     "4C 8B 00 49 8D 4F 20 48 89 C2 41 FF 90 ?? ?? ?? ?? C4 C1 7E 6F 47 20 48 8D 94 24 ?? ?? ?? ?? 4D 89 E8 4C 89 E1";
+// 0.2.0: the same with rdi for r15 (and the last two registers vary between builds)
+const char* kMachineGetPosSig2 =
+    "4C 8B 00 48 8D 4F 20 48 89 C2 41 FF 90 ?? ?? ?? ?? C5 FE 6F 47 20 48 8D 54 24 ?? 4D 89 ?? ?? 89 ??";
 // IsInList's start: list begin/end, then the machine kept in rsi
 const char* kIsInListSig = "57 56 53 4C 8B 01 4C 8B 49 08 4D 29 C1 49 C1 F9 03 48 89 D6";
 // The forward-station finder loading the station list: mov rax, [rcx+STATIONS]; begin; end
@@ -415,10 +423,23 @@ bool TeleportInit()
     uint8_t* spot = One("find-spot", SigFindAll(kSpotSig));
     uint8_t* mp = spot ? One("machine-pos", SigFindIn(kMachinePosSig, spot, spot + 0x100)) : nullptr;
     uint8_t* vl = One("station-list", SigFindAll(kVehicleListSig));
-    uint8_t* dl = One("drivable-list", SigFindAll(kDrivableListSig));
-    uint8_t* gp = One("machine-get-pos", SigFindAll(kMachineGetPosSig));
+    // Each pattern: where the list's offset and the IsInList call's rel32 are in it.
+    uint8_t* dl = nullptr;
+    int dl_call = 0;
+    {
+        auto a = SigFindAll(kDrivableListSig), b = SigFindAll(kDrivableListSig2);
+        if (a.size() == 1 && b.empty()) { dl = a[0]; dl_call = 23; }
+        else if (b.size() == 1 && a.empty()) { dl = b[0]; dl_call = 28; }
+        else Log("teleport: drivable-list signature: %zu/%zu match(es), need exactly 1", a.size(), b.size());
+    }
+    uint8_t* gp = nullptr;
+    {
+        auto a = SigFindAll(kMachineGetPosSig), b = SigFindAll(kMachineGetPosSig2);
+        if (a.size() + b.size() == 1) gp = a.empty() ? b[0] : a[0];
+        else Log("teleport: machine-get-pos signature: %zu/%zu match(es), need exactly 1", a.size(), b.size());
+    }
     // The drivable list's lookup must really be "is this machine in the list".
-    if (dl && SigFindIn(kIsInListSig, SigRel32(dl + 23), SigRel32(dl + 23) + 20).empty()) {
+    if (dl && SigFindIn(kIsInListSig, SigRel32(dl + dl_call), SigRel32(dl + dl_call) + 20).empty()) {
         Log("teleport: drivable-list lookup looks different");
         dl = nullptr;
     }

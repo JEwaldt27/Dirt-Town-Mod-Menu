@@ -12,6 +12,8 @@ struct GameStatus {
     int tick;
 };
 GameStatus GameGetStatus();
+// The site's tick counter offset, read from the tick function (0: not found).
+unsigned GameTickOffset();
 
 // Queue money to add; applied at the start of the next game tick.
 void GameAddMoney(double amount);

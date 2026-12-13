@@ -44,9 +44,35 @@ std::vector<uint8_t*> SigFindAll(const char* pattern)
     return out;
 }
 
+// The game's code section holding p: [*lo, *hi). False if p is not in the game's code.
+static bool CodeSection(const uint8_t* p, uint8_t** lo, uint8_t** hi)
+{
+    auto* base = (uint8_t*)GetModuleHandleW(nullptr);
+    auto* nt = (IMAGE_NT_HEADERS*)(base + ((IMAGE_DOS_HEADER*)base)->e_lfanew);
+    auto* sec = IMAGE_FIRST_SECTION(nt);
+    for (int i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++sec) {
+        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
+        uint8_t* a = base + sec->VirtualAddress;
+        uint8_t* b = a + sec->Misc.VirtualSize;
+        if (p >= a && p < b) { *lo = a; *hi = b; return true; }
+    }
+    return false;
+}
+
+bool SigInCode(const uint8_t* p, size_t len)
+{
+    uint8_t *lo, *hi;
+    return CodeSection(p, &lo, &hi) && (size_t)(hi - p) >= len;
+}
+
+// Only ever scans the game's code: a range that starts outside it finds nothing, and one that runs
+// past the end of its section is cut there (a wrong address must not crash the game).
 std::vector<uint8_t*> SigFindIn(const char* pattern, uint8_t* begin, uint8_t* end)
 {
     std::vector<uint8_t*> out;
+    uint8_t *lo, *hi;
+    if (!CodeSection(begin, &lo, &hi)) return out;
+    if (end > hi) end = hi;
     if (end > begin) Scan(Parse(pattern), begin, (size_t)(end - begin), out);
     return out;
 }

@@ -1,15 +1,17 @@
-// Drilling and dynamite (game build 9b728dc85f75).
+// Drilling and dynamite.
 //
-// rock.toml's [belt] (the drill and the charges) and [blast] are read into the site when it loads.
-// The game's dev tuning panel edits them there, each slider labelled with its rock.toml name:
-//   [belt]  reach +0x114FC, depth +0x11500, drill_s +0x11504, fire_s +0x11510, safe_m +0x11514,
-//           max_charges +0x11518 (int)
-//   [blast] radius +0x59D8, throw_speed +0x59DC, crater_radius +0x5A04, crater_depth +0x5A08,
-//           launch_max +0x5A24
-// Each offset is checked at start against the panel: lea rdx, [rbx+OFF] followed shortly by
-// lea rcx, [the name]. While a setting is on it is written every tick (a site that loads gets the
-// file's figures again); the figures the site had are kept and put back when it goes off.
+// rock.toml's [belt] (the drill and the charges) and [blast] are read into the site when it loads,
+// by a reader the site loader calls with both blocks:
+//   lea rdx, [r14+BLAST]; lea r9, [r14+BELT]; mov rcx, rsi; lea r8, [r14+..]; call READER
+// (9b728dc85f75: BLAST 0x59D8, BELT 0x114FC; 0.2.0 5c25db8fe242: 0x5B48 and 0x1179C).
+// In the blocks:
+//   [belt]  reach +0, depth +4, drill_s +8, fire_s +0x14, safe_m +0x18, max_charges +0x1C (int)
+//   [blast] radius +0, throw_speed +4, crater_radius +0x2C, crater_depth +0x30, launch_max +0x4C
+// Each field is checked in the reader: a load of [block+REL] just before lea rdx, [the name].
+// While a setting is on it is written every tick (a site that loads gets the file's figures again);
+// the figures the site had are kept and put back when it goes off.
 #include "blast.h"
+#include "game.h"
 #include "log.h"
 #include "sig.h"
 #include "imgui.h"
@@ -25,31 +27,46 @@
 namespace {
 
 enum Field { F_REACH, F_DEPTH, F_DRILL, F_FIRE, F_SAFE, F_CHARGES, F_RADIUS, F_THROW, F_CRATER_R, F_CRATER_D, F_LAUNCH, F_COUNT };
-struct FieldInfo { const char* name; uint32_t off; bool is_int; bool ok; };
+enum Block { BELT, BLAST };
+struct FieldInfo { const char* name; Block block; uint32_t rel; bool is_int; bool ok; uint32_t off; };
 FieldInfo g_f[F_COUNT] = {
-    { "reach", 0x114FC, false, false },
-    { "depth", 0x11500, false, false },
-    { "drill_s", 0x11504, false, false },
-    { "fire_s", 0x11510, false, false },
-    { "safe_m", 0x11514, false, false },
-    { "max_charges", 0x11518, true, false },
-    { "radius", 0x59D8, false, false },
-    { "throw_speed", 0x59DC, false, false },
-    { "crater_radius", 0x5A04, false, false },
-    { "crater_depth", 0x5A08, false, false },
-    { "launch_max", 0x5A24, false, false },
+    { "reach", BELT, 0x00, false },
+    { "depth", BELT, 0x04, false },
+    { "drill_s", BELT, 0x08, false },
+    { "fire_s", BELT, 0x14, false },
+    { "safe_m", BELT, 0x18, false },
+    { "max_charges", BELT, 0x1C, true },
+    { "radius", BLAST, 0x00, false },
+    { "throw_speed", BLAST, 0x04, false },
+    { "crater_radius", BLAST, 0x2C, false },
+    { "crater_depth", BLAST, 0x30, false },
+    { "launch_max", BLAST, 0x4C, false },
 };
 
-// lea rdx, [rbx+off] (48 8D 93 off32), and within 24 bytes either side lea rcx, [rip+X] (48 8D 0D) with X the name.
-bool CheckField(FieldInfo& f)
+// The reader's call, with the site in r14 or (2026-12-13 build) in r12; where BLAST, BELT and the call's rel32 are.
+struct ReaderCall { const char* sig; int blast_at, belt_at, call_at; };
+const ReaderCall kReaderCalls[] = {
+    { "49 8D 96 ?? ?? ?? ?? 4D 8D 8E ?? ?? ?? ?? 48 89 F1 4D 8D 86 ?? ?? ?? ?? E8", 3, 10, 25 },
+    { "49 8D 94 24 ?? ?? ?? ?? 4D 8D 8C 24 ?? ?? ?? ?? 48 89 F1 4D 8D 84 24 ?? ?? ?? ?? E8", 4, 12, 28 },
+};
+
+// In the reader: lea rdx, [rip+NAME] (48 8D 15), with a load of the field shortly before it:
+// vmovss xmm2, [reg+REL] (C5 FA 10 modrm [disp8]) or mov r8d, [reg+REL] (44 8B modrm disp8).
+bool CheckField(const FieldInfo& f, uint8_t* reader)
 {
-    char pat[64];
-    snprintf(pat, sizeof pat, "48 8D 93 %02X %02X %02X %02X", f.off & 0xFF, (f.off >> 8) & 0xFF, (f.off >> 16) & 0xFF, f.off >> 24);
-    for (uint8_t* hit : SigFindAll(pat)) {
-        for (uint8_t* lea : SigFindIn("48 8D 0D", hit - 24, hit + 31)) {
-            const char* s = (const char*)SigRel32(lea + 3);
-            if (!IsBadReadPtr(s, strlen(f.name) + 1) && !strcmp(s, f.name)) return true;
+    for (uint8_t* lea : SigFindIn("48 8D 15", reader, reader + 0x800)) {
+        const char* s = (const char*)SigRel32(lea + 3);
+        if (IsBadReadPtr(s, strlen(f.name) + 1) || strcmp(s, f.name)) continue;
+        char pat[2][32];
+        if (f.rel == 0) {
+            snprintf(pat[0], sizeof pat[0], "C5 FA 10 17");   // [rdi]
+            snprintf(pat[1], sizeof pat[1], "C5 FA 10 13");   // [rbx]
+        } else {
+            snprintf(pat[0], sizeof pat[0], "C5 FA 10 ?? %02X", f.rel);
+            snprintf(pat[1], sizeof pat[1], "44 8B ?? %02X", f.rel);
         }
+        for (auto* p : pat)
+            if (!SigFindIn(p, lea - 12, lea).empty()) return true;
     }
     return false;
 }
@@ -119,8 +136,29 @@ bool BlastInit()
 {
     Load();
     int ok = 0;
+    const ReaderCall* rc = nullptr;
+    uint8_t* call = nullptr;
+    for (const auto& v : kReaderCalls) {
+        auto hits = SigFindAll(v.sig);
+        if (hits.size() == 1) { rc = &v; call = hits[0]; break; }
+    }
+    if (!rc) {
+        Log("blasting: the rock.toml reader's call was not found -- off");
+        return false;
+    }
+    uint32_t base[2];
+    base[BLAST] = SigU32(call + rc->blast_at);
+    base[BELT] = SigU32(call + rc->belt_at);
+    uint8_t* reader = SigRel32(call + rc->call_at);
+    if (!SigInCode(reader, 0x800)) {
+        Log("blasting: the rock.toml reader's address is outside the game's code -- off");
+        return false;
+    }
+    Log("blasting: [belt] at site+0x%X, [blast] at site+0x%X, reader exe+0x%llX", base[BELT], base[BLAST],
+        SigRva(reader));
     for (auto& f : g_f) {
-        f.ok = CheckField(f);
+        f.off = base[f.block] + f.rel;
+        f.ok = base[f.block] > 0x1000 && base[f.block] < 0x40000 && CheckField(f, reader);
         if (f.ok) ++ok;
         else Log("blasting: %s not found at site+0x%X -- that setting is off", f.name, f.off);
     }
@@ -133,7 +171,8 @@ void BlastOnTick(void* state)
 {
     if (!g_any_ok || !state) return;
     auto* s = (uint8_t*)state;
-    int tick = *(int*)(s + 0x16A58);   // only to notice a site loading again
+    uint32_t tick_off = GameTickOffset();
+    int tick = tick_off ? *(int*)(s + tick_off) : 0;   // only to notice a site loading again
     std::lock_guard<std::mutex> lock(g_mx);
     // A new site, or the same one loaded again: it has the file's figures, keep those.
     if (state != g_site || tick < g_last_tick) {

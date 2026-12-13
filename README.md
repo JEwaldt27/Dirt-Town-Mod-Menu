@@ -18,8 +18,7 @@ An in-game mod menu for **Dirt Town**. Press **Insert** (or **F7**) in game to o
 - **Drilling and dynamite:** more charges at once, no firing delay or safety distance, faster
   drilling, deeper holes, longer reach, bigger blasts and harder throws.
 
-It is a single `version.dll` that you drop next to the game's exe, or a mod for the
-[Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader) if you use that. It doesn't
+It is a single `version.dll` that you drop next to the game's exe. It doesn't
 modify any game files, and you uninstall it by deleting that DLL. The version is on the menu's
 title bar, and the menu tells you when a new release is out.
 
@@ -161,8 +160,8 @@ Click a picture to see it full size. The figures in them are examples.
 - Turn either off and the shop goes back to normal. What you bought stays yours.
 - Only machines that are in the game's files. Machines the developers cut (tractor, snowmobile…)
   have no models in the game, so they aren't offered.
-- Changes show the next time the station's board opens. Under the Mod Loader, its mods' shop
-  items stay in, and a machine a mod already sells isn't added twice.
+- Changes show the next time the station's board opens. A machine that is already on the list
+  isn't added twice.
 
 ### World: weather and time of day
 - **Now:** the season, air temperature, rain (mm/h), snowfall (m/h) and how wet the ground is.
@@ -195,18 +194,19 @@ Turn a setting off and the site's own figure comes back. All of these, and the s
 settings, are remembered between launches.
 
 ### Menu: version, keys and updates
-- The version is on the title bar (**Dirt Town Mod Menu v1.5.0**).
+- The version is on the title bar (**Dirt Town Mod Menu v1.6.0**).
 - **Keys** (at the bottom of the menu): click a key and press another to rebind it (Esc cancels),
   **X** clears it, **Reset** puts the defaults back.
-- **Update check:** when the game starts, the mod asks GitHub for its latest release and, under
-  the Mod Loader, the loader's latest version. If either is newer, a notice shows at the top of the
+- **Update check:** when the game starts, the mod asks GitHub for its latest release. If it is
+  newer, a notice shows at the top of the
   screen for 20 seconds and the menu shows a **Download** button. Turn it off in **Updates**. It
   only sends an ordinary request to GitHub; nothing about you or your game is sent.
 
 ### Status
 
-All features have been tested and work in Dirt Town 0.1.0, build `9b728dc85f75` (the update of
-2026-12-07), both on their own and under the Dirt Town Mod Loader 2.3.0.
+Every feature was tested in game on Dirt Town 0.1.0, build `9b728dc85f75`. The game has since moved
+to **0.2.0**, and the mod has been updated for build `3c3449b46d64` (2026-12-13): every feature is
+found in that build again, and is waiting for an in-game test there.
 
 | Feature | Status |
 |---|---|
@@ -222,7 +222,6 @@ All features have been tested and work in Dirt Town 0.1.0, build `9b728dc85f75` 
 | Weather and season | ✅ Working |
 | Time of day | ✅ Working |
 | Drilling and dynamite | ✅ Working |
-| Running under the Mod Loader | ✅ Working |
 | Update check | ✅ Working |
 
 Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#contributing).
@@ -233,11 +232,11 @@ Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#con
 
 | | |
 |---|---|
-| Game version | **Dirt Town 0.1.0**, build `9b728dc85f75` (Windows, Steam, updated 2026-12-07). For the earlier build `32f1c090b71d`, use release v1.2.0. |
+| Game version | **Dirt Town 0.2.0**, build `3c3449b46d64` (Windows, Steam, updated 2026-12-13), and the 0.2.0 build before it, `5c25db8fe242`. For 0.1.0 build `9b728dc85f75`, use release v1.5.0; for `32f1c090b71d`, v1.2.0. |
 | OS | Windows 10 / 11 (64-bit) |
 | Graphics | Direct3D 12, the game's only renderer |
 | Multiplayer | Use **single-player or as the host**. As a client, the host owns money, positions, the shop and the weather, and will override your changes. |
-| Dirt Town Mod Loader | Optional. With [the Mod Loader](https://github.com/veilednet/DirtTownModLoader) 2.0 or later installed, the menu runs as one of its mods (tested with 2.3.0). |
+| Other mods | Machine mods now come through the game's own Steam Workshop support and work alongside the menu. The menu no longer runs under the Dirt Town Mod Loader (v1.5.0 was the last that did): both are a `version.dll`, so use one or the other. |
 
 **After a game update:** the mod finds everything by byte pattern rather than fixed addresses, so
 small updates often keep working. If an update changes code the mod relies on, **only that feature
@@ -260,10 +259,6 @@ The game's version string doesn't always change with an update (the 2026-12-07 u
 4. Click **Install**.
 5. Start the game, load a site, and press **Insert**.
 
-Using the [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader)? Install the
-loader first, then run the installer as above: it sees the loader and installs the menu as one of
-its mods (see below).
-
 The installer isn't code-signed, so Windows SmartScreen may say *"Windows protected your PC"* the
 first time. Click **More info → Run anyway**. Or install by hand instead (below).
 
@@ -280,30 +275,16 @@ first time. Click **More info → Run anyway**. Or install by hand instead (belo
   running, and asks before replacing a `version.dll` that belongs to something else (kept as
   `version.dll.bak` and put back on uninstall).
 - If the folder needs administrator rights, it asks once and runs only the copy as admin.
-- **With the Mod Loader:** the loader is also a `version.dll`, so the two can't both sit next to
-  the game. When the installer finds the loader there, it leaves it alone and installs the menu as a
-  loader mod instead: `mods\mod_menu\DirtTownModMenu.dll` (the same file, renamed) and a
-  `mod.toml`. **Uninstall** removes it from either place.
-
-### With the Dirt Town Mod Loader
-The menu is the same DLL either way: named `version.dll` it loads itself; named anything else it
-expects the loader to start it. Under the loader:
-- your spots, waypoints, settings and log stay in `Mod Menu Files` next to `dirttown.exe`, as before;
-- the waypoint key starts on **F5**, because the loader's inspector uses F6 (and its spawner F10);
-- the menu's footer says which loader version it runs under, and the update check covers the
-  loader too.
-
-To install by hand, create `mods\mod_menu` in the game folder and put `DirtTownModMenu.dll` (the
-`version.dll` renamed) and the `mod.toml` from the release in it.
+- **Coming from v1.5.0 under the Mod Loader:** the installer warns that the loader's
+  `version.dll` will be replaced (kept as `version.dll.bak`), and removes the old
+  `mods\mod_menu` copy of the menu.
 
 ### Installing by hand
 1. Find the game folder: in Steam, right-click **Dirt Town → Manage → Browse local files**.
-2. Copy `version.dll` into that folder, next to `dirttown.exe` (or into `mods\mod_menu` under the
-   Mod Loader, as above).
+2. Copy `version.dll` into that folder, next to `dirttown.exe`.
 
 ### Uninstalling
-Run the installer and click **Uninstall**, or delete `version.dll` from the game folder (or the
-`mods\mod_menu` folder under the Mod Loader). You can
+Run the installer and click **Uninstall**, or delete `version.dll` from the game folder. You can
 also delete the `Mod Menu Files` folder; it holds the mod's log, your saved spots and waypoints,
 and its settings.
 
@@ -323,7 +304,7 @@ and its settings.
 | Key | Action |
 |---|---|
 | **Insert** or **F7** | Open / close the menu |
-| **F6** (**F5** under the Mod Loader) | Place a waypoint where you are |
+| **F6** | Place a waypoint where you are |
 | **Shift** + that key | Remove the last waypoint |
 
 All three can be changed in **Keys** at the bottom of the menu.
@@ -447,7 +428,6 @@ it or bookmark the address, whichever is easier. Rewritten at each launch.
 | The shop doesn't show the new machines | Close the station's board and open it again. Check the `shop:` lines in the log. |
 | The weather goes back to the season's | Is **Set the weather myself** ticked? In multiplayer, the host's weather wins. |
 | The update notice keeps coming | Install the new release, or untick the check in **Updates**. |
-| Under the Mod Loader, nothing happens | Is `mods\mod_menu\DirtTownModMenu.dll` there with its `mod.toml`? `mods\modloader.log` says whether the loader started it. |
 | Saved spots say "Waiting to see which map and save are loaded" | Load a save or site again. The mod learns the map and save from the game's load messages. |
 | Spots show under the wrong map or save | Please open an issue with your log. The `spots:` lines show what was detected. |
 | The game crashes with the mod installed | Remove `version.dll` and check whether it still crashes. If not, open an issue with your `mod-menu.prev.log` (the log from the session that crashed) and the game's own crash report (the `crash_….zip` it offers to show you). |
@@ -639,7 +619,7 @@ row the site's ship list allows (`ship.toml [items]` already lists the dozer, ex
 and ordering a catalog row that has a price there is a purchase.
 
 So to sell more, the mod builds the list again: it reads `shop.toml` through the game's own file
-reader (under the Mod Loader that includes its mods' rows), adds a row per machine, parses it with
+reader, adds a row per machine, parses it with
 the game's own parser, and puts the new list in place of the old one on the game thread. "Free"
 sets each row's price to 0. Off again, the list is rebuilt from the file alone. The old list is
 left allocated (a few KB per change), because the game may hold a pointer into it that frame.
@@ -658,26 +638,18 @@ written. The cycle's hour comes from the real clock.
 
 ### 13. Drilling and dynamite
 `rock.toml`'s `[belt]` (the drill and the charges) and `[blast]` are read into the site when it
-loads. The game's dev tuning panel edits them there with a slider per figure, labelled with its
-`rock.toml` name, and the mod checks each offset it uses against that panel at start: the panel's
-`lea rdx, [rbx+offset]` next to `lea rcx, [name]`. While a setting is on, its figure is written
+loads, by a reader the site loader calls with the address of each block. The mod finds that call
+for the two offsets, then checks every figure it uses inside the reader: each is loaded from its
+place in the block just before the reader names it (`lea rdx, [name]`). While a setting is on, its figure is written
 every tick; the site's own figure is kept and put back when it goes off, or taken again when a
 site loads.
 
-### 14. Running under the Mod Loader
-The Mod Loader is itself a `version.dll`, and loads code mods from `mods\<mod>\*.dll` on a thread
-of its own. The menu checks its own file name: `version.dll` means it was loaded by Windows (it
-forwards the `version.dll` functions as before); any other name means the loader started it, so it
-doesn't forward anything and asks the loader's `ModLoaderApi` for its version. Everything else is
-the same. The two don't hook the same game code.
-
-### 15. Update check
+### 14. Update check
 On a background thread, with WinHTTP, the mod asks the GitHub API for this repository's latest
-release. Under the Mod Loader it also reads `LOADER_VERSION` from the loader's source on GitHub and
-its latest release, and takes the newer (its releases sometimes lag behind the source). Nothing
+release. Nothing
 blocks the game, and a failed check just says so in the Updates section.
 
-### 16. Drawing the menu: D3D12 overlay
+### 15. Drawing the menu: D3D12 overlay
 The game renders through SDL3's GPU API on Direct3D 12. `src/overlay.cpp` creates a throwaway
 device and swapchain just to read their vtables, then hooks:
 
@@ -725,7 +697,7 @@ previous build's values are in the git history of this file.
 | `0x14083EB20` | Level editor frame function. **Hooked** for the editor's camera. |
 | `0x1400B8B30` | The shop list: loads `shop.toml` once, returns `std::vector<Row>` (rows of `0x48`: name, tagline, price `float` at `+0x40`) |
 | `0x1400B7420` | Parses `shop.toml` text into that vector |
-| `0x1413431C0` | The game's data file reader, `(const std::string* path, std::string* out) → bool` (the Mod Loader hooks it) |
+| `0x1413431C0` | The game's data file reader, `(const std::string* path, std::string* out) → bool` |
 | `0x141332C80` | The data folder, `→ const std::string*` |
 | `0x140CB3EF0` | Season routine, `(State*, uint8 season)`: 0 summer, 1 fall, 2 winter, 3 spring |
 | `0x140BE8DD0` | Sun, `(out, Look*, float seconds, float)`. **Hooked.** |
@@ -836,10 +808,8 @@ Lessons from the 2026-12-07 update, which broke five patterns:
 
 ```
 .
-├── build.sh              Build script (MinGW-w64): the mod, its Mod Loader package and the installer
-├── VERSION               The mod's version (title bar, mod.toml)
-├── loader/
-│   └── mod.toml          The Mod Loader's manifest for the menu
+├── build.sh              Build script (MinGW-w64): the mod and the installer
+├── VERSION               The mod's version (title bar)
 ├── docs/screenshots/     The menu's tabs, for this README
 ├── installer/
 │   ├── installer.cpp     The installer: find the game, install, update, uninstall
@@ -863,7 +833,6 @@ Lessons from the 2026-12-07 update, which broke five patterns:
 │   ├── shop.cpp/.h       The station shop: the game's machines, free shop
 │   ├── weather.cpp/.h    Season, weather and the time of day (the World tab)
 │   ├── blast.cpp/.h      Drilling and dynamite figures
-│   ├── loadermode.cpp/.h Running as a Mod Loader mod
 │   ├── keys.cpp/.h       Rebindable keys
 │   ├── updates.cpp/.h    The update check
 │   ├── menu.cpp/.h       The ImGui menu

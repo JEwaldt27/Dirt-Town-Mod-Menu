@@ -1,4 +1,5 @@
-// Weather and time of day (game build 9b728dc85f75).
+// Weather and time of day (game build 9b728dc85f75; 0.2.0 5c25db8fe242 has the same fields 0x18 lower,
+// so the offsets below are 9b728dc85f75's and the code applies the shift it reads from the routine).
 //
 // Weather lives in the site (the tick's state), set by the season routine 0x140CB3EF0
 // (site, season 0 summer / 1 fall / 2 winter / 3 spring), which logs "season: %s chosen at tick ...":
@@ -32,24 +33,29 @@ namespace {
 const char* kSeasonSig =
     "53 48 83 C4 80 C5 F8 11 74 24 50 C5 F8 11 7C 24 60 C5 78 11 44 24 70 C5 E8 57 D2 "
     "44 0F B6 C2 88 91 ?? ?? 00 00 49 6B C0 2C C6 81 ?? ?? 00 00 01";
-// Instructions the routine must hold for the offsets below to be right.
-const char* kSeasonChecks[] = {
-    "88 91 8C 08 00 00",                  // mov [rcx+0x88C], dl         season
-    "C5 FA 11 81 14 08 00 00",            // vmovss [rcx+0x814], xmm0    temperature
-    "C7 81 68 08 00 00 00 00 00 00",      // mov dword [rcx+0x868], 0    rain
-    "C7 81 0C 08 00 00 00 00 00 00",      // mov dword [rcx+0x80C], 0    snowfall
-    "C5 FA 11 89 6C 08 00 00",            // vmovss [rcx+0x86C], xmm1    wetness
-    "C6 81 5C 09 00 00 00",               // mov byte [rcx+0x95C], 0     spell
+// Instructions the routine must hold for the offsets to be right: a pattern with %02X %02X for the
+// offset's two low bytes, and the field's offset in 9b728dc85f75.
+struct SeasonCheck { const char* fmt; uint32_t off; };
+const SeasonCheck kSeasonChecks[] = {
+    { "88 91 %02X %02X 00 00", 0x88C },                   // mov [rcx+SEASON], dl       season
+    { "C5 FA 11 81 %02X %02X 00 00", 0x814 },             // vmovss [rcx+TEMP], xmm0    temperature
+    { "C7 81 %02X %02X 00 00 00 00 00 00", 0x868 },       // mov dword [rcx+RAIN], 0    rain
+    { "C7 81 %02X %02X 00 00 00 00 00 00", 0x80C },       // mov dword [rcx+SNOW], 0    snowfall
+    { "C5 FA 11 89 %02X %02X 00 00", 0x86C },             // vmovss [rcx+WET], xmm1     wetness
+    { "C6 81 %02X %02X 00 00 00", 0x95C },                // mov byte [rcx+SPELL], 0    spell
 };
-constexpr uint32_t kSeason = 0x88C, kTemp = 0x814, kRain = 0x868, kSnow = 0x80C, kWet = 0x86C, kSpell = 0x95C;
+constexpr uint32_t kSeason0 = 0x88C;
+uint32_t kSeason = 0x88C, kTemp = 0x814, kRain = 0x868, kSnow = 0x80C, kWet = 0x86C, kSpell = 0x95C;
 using SeasonFn = void (*)(void* site, uint8_t season);
 SeasonFn g_choose = nullptr;
 
 // ---- the sun
 const char* kSunSig = "8B 82 ?? ?? 00 00 48 89 CE 48 89 D3 83 F8 01 0F 84 ?? ?? ?? ?? C5 FA 10 82 ?? ?? 00 00 C5 F8 2E C0 0F 8A";
 constexpr size_t kSunHead = 0x56;      // from the function's start to the signature
-constexpr uint32_t kLookMode = 0x71C, kLookFixed = 0x720, kLookLen2 = 0x724, kLookSite = 0x72C;
-constexpr size_t kLookCopy = 0x740;    // what the routine reads of look (its highest field is +0x72C)
+// look's fields, as in 9b728dc85f75 and 0.2.0 5c25db8fe242; the 2026-12-13 build has them all 8 higher.
+// The mode's offset is read from the routine and the rest follow it.
+uint32_t kLookMode = 0x71C, kLookFixed = 0x720, kLookLen2 = 0x724, kLookSite = 0x72C;
+size_t kLookCopy = 0x740;    // what the routine reads of look (its highest field is the site's hour)
 using SunFn = void* (*)(void* out, uint8_t* look, float seconds, float x);
 SunFn g_orig_sun = nullptr;
 
@@ -161,7 +167,7 @@ void* HookedSun(void* out, uint8_t* look, float seconds, float x)
         else if (mode == 2) hour = CycleHour();
     }
     if (mode == 0) return g_orig_sun(out, look, seconds, x);
-    alignas(16) static thread_local uint8_t copy[kLookCopy];
+    alignas(16) static thread_local uint8_t copy[0x1000];   // kLookCopy of it is used
     memcpy(copy, look, kLookCopy);
     *(int*)(copy + kLookMode) = 1;
     *(float*)(copy + kLookFixed) = hour;
@@ -184,22 +190,45 @@ bool WeatherInit()
     Load();
     auto s = SigFindAll(kSeasonSig);
     if (s.size() == 1) {
-        bool all = true;
-        for (auto c : kSeasonChecks) all = all && SigFindIn(c, s[0], s[0] + 0x670).size() >= 1;
-        if (all && SigU32(s[0] + 33) == kSeason) {
+        // The season field's offset gives the shift from 9b728dc85f75; every field must be there with it.
+        int32_t shift = (int32_t)SigU32(s[0] + 33) - (int32_t)kSeason0;
+        bool all = shift > -0x400 && shift < 0x400;
+        for (const auto& c : kSeasonChecks) {
+            if (!all) break;
+            uint32_t off = c.off + shift;
+            if (off > 0xFFFF) { all = false; break; }
+            char pat[64];
+            snprintf(pat, sizeof pat, c.fmt, off & 0xFF, (off >> 8) & 0xFF);
+            all = SigFindIn(pat, s[0], s[0] + 0x670).size() >= 1;
+        }
+        if (all) {
+            kSeason = 0x88C + shift; kTemp = 0x814 + shift; kRain = 0x868 + shift;
+            kSnow = 0x80C + shift; kWet = 0x86C + shift; kSpell = 0x95C + shift;
             g_choose = (SeasonFn)s[0];
             g_season_ok = true;
-            Log("weather: season routine at exe+0x%llX", SigRva(s[0]));
+            Log("weather: season routine at exe+0x%llX, season at site+0x%X", SigRva(s[0]), kSeason);
         } else Log("weather: the season routine looks different -- weather off");
     } else Log("weather: %zu match(es) for the season routine, need exactly 1 -- weather off", s.size());
 
     auto sun = SigFindAll(kSunSig);
-    if (sun.size() == 1 && SigU32(sun[0] + 2) == kLookMode && SigU32(sun[0] + 25) == kLookSite &&
-        !memcmp(sun[0] - kSunHead, "\x55\x57\x56\x53\x48\x81\xEC", 7)) {
+    bool sun_ok = false;
+    if (sun.size() == 1 && !memcmp(sun[0] - kSunHead, "\x55\x57\x56\x53\x48\x81\xEC", 7)) {
+        uint32_t mode = SigU32(sun[0] + 2);
+        char pat[40];
+        // vmovss xmm0, [rdx+FIXED] somewhere in the routine
+        snprintf(pat, sizeof pat, "C5 FA 10 82 %02X %02X 00 00", (mode + 4) & 0xFF, ((mode + 4) >> 8) & 0xFF);
+        if (mode > 0x400 && mode < 0xF00 && SigU32(sun[0] + 25) == mode + 0x10 &&
+            !SigFindIn(pat, sun[0] - kSunHead, sun[0] + 0x800).empty()) {
+            kLookMode = mode; kLookFixed = mode + 4; kLookLen2 = mode + 8; kLookSite = mode + 0x10;
+            kLookCopy = (kLookSite + 4 + 0xF) & ~(size_t)0xF;
+            sun_ok = true;
+        }
+    }
+    if (sun_ok) {
         uint8_t* fn = sun[0] - kSunHead;
         if (MH_CreateHook(fn, (void*)&HookedSun, (void**)&g_orig_sun) == MH_OK && MH_EnableHook(fn) == MH_OK) {
             g_sun_ok = true;
-            Log("weather: sun at exe+0x%llX", SigRva(fn));
+            Log("weather: sun at exe+0x%llX, look mode +0x%X", SigRva(fn), kLookMode);
         } else Log("weather: could not hook the sun -- time of day off");
     } else Log("weather: the sun routine was not found (%zu match(es)) -- time of day off", sun.size());
     return g_season_ok || g_sun_ok;

@@ -8,7 +8,7 @@ enum KeyAction {
     KEY_COUNT
 };
 
-void KeysInit();              // after LoaderModeInit: the waypoint key's default depends on it
+void KeysInit();
 bool KeyIs(KeyAction a, unsigned vk);
 const char* KeyLabel(KeyAction a); // "F6", "Insert", "none"
 

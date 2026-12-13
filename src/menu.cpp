@@ -7,7 +7,6 @@
 #include "waypoints.h"
 #include "livemap.h"
 #include "keys.h"
-#include "loadermode.h"
 #include "updates.h"
 #include "shop.h"
 #include "weather.h"
@@ -316,8 +315,6 @@ void MenuDraw()
     ImGui::Separator();
     UpdatesUI();
     KeysUI();
-    if (LoaderMode())
-        ImGui::TextDisabled("Running under the Dirt Town Mod Loader %s.", LoaderVersion().c_str());
     ImGui::TextDisabled("%s / %s to toggle. Single-player or host only.", KeyLabel(KEY_MENU), KeyLabel(KEY_MENU_ALT));
     ImGui::End();
     g_open = open;
