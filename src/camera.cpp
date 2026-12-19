@@ -46,6 +46,31 @@ const char* kPlayCreateSig =
 constexpr size_t kPlayCreateHead = 0x34;
 const char* kPlayCameraSig2 = "48 B8 9A 99 99 3E 00 00 FA 44 48 C7 83 ?? ?? ?? ?? 00 00 00 00 48 89 83 ?? ?? ?? ??";
 
+// 0.2.0: the game's per-frame scene render, RENDER(client+A, ?, client+B, Camera*, float, ...). The play
+// loop calls it with its camera (client+0x36E20 in 25c710534b58) and the level editor with its own
+// (client+0x34A00), so hooking it gives whichever camera the game is drawing with right now:
+//   lea r9, [rbx+CAMERA]; lea r8, [rbx+..]; lea rcx, [rbx+..]; vcvtsi2ss xmm6, xmm6, [rbx+..];
+//   vdivss xmm6, xmm6, [rip+..]; vmovss [rsp+0x20], xmm6; call RENDER
+const char* kRenderCallSig =
+    "4C 8D 8B ?? ?? ?? ?? 4C 8D 83 ?? ?? ?? ?? 48 8D 8B ?? ?? ?? ?? C5 CA 2A B3 ?? ?? ?? ?? "
+    "C5 CA 5E 35 ?? ?? ?? ?? C5 FA 11 74 24 20 E8";
+using RenderFn = uint64_t (*)(void*, void*, void*, void*, void*, void*, void*, void*, void*, void*, void*, void*,
+                              void*, void*, void*, void*);
+RenderFn g_orig_render = nullptr;
+std::atomic<uint8_t*> g_render_cam{ nullptr };
+std::atomic<ULONGLONG> g_render_ms{ 0 };
+
+// Its stack arguments are passed on as they are; the extra ones are harmless reads of the caller's stack.
+uint64_t HookedRender(void* a1, void* a2, void* a3, void* a4, void* a5, void* a6, void* a7, void* a8, void* a9,
+                      void* a10, void* a11, void* a12, void* a13, void* a14, void* a15, void* a16)
+{
+    if (a4) {
+        g_render_cam = (uint8_t*)a4;
+        g_render_ms = GetTickCount64();
+    }
+    return g_orig_render(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16);
+}
+
 using WorldToScreenFn = bool (*)(void* camera, const double* pos, float w, float h, float* out);
 // All the HUD's arguments are integers or pointers (11 in one build, 13 in the next). We
 // take 16 and pass them all on: the extra ones are harmless reads of the caller's stack.
@@ -88,6 +113,10 @@ void* HookedCreate(void** out, void* a2, void* a3, void* a4)
 // The camera to use now: the editor's while the editor is drawing, else the play loop's.
 uint8_t* LiveCamera()
 {
+    if (g_orig_render) { // the camera the game rendered with this frame (none while loading or in menus)
+        uint8_t* c = g_render_cam;
+        return c && GetTickCount64() - g_render_ms < 300 ? c : nullptr;
+    }
     if (g_client && GetTickCount64() - g_last_hud_ms < 300) return g_client.load() + g_camera_off;
     if (uint8_t* c = g_play_client) return c + g_play_camera_off;
     return nullptr;
@@ -112,6 +141,31 @@ uint8_t* One(const char* what, const std::vector<uint8_t*>& hits)
 }
 
 } // namespace
+
+// 0.2.0 (25c710534b58 on): the scene render, which is handed the live camera.
+bool RenderCameraInit()
+{
+    auto hits = SigFindAll(kRenderCallSig);
+    if (hits.empty()) return false;
+    uint8_t* fn = SigRel32(hits[0] + 44);
+    for (uint8_t* h : hits)
+        if (SigRel32(h + 44) != fn) {
+            Log("camera: the scene render calls don't agree -- not used");
+            return false;
+        }
+    if (!SigInCode(fn, 16) || memcmp(fn, "\x41\x57\xB8", 3)) {
+        Log("camera: the scene render looks different -- not used");
+        return false;
+    }
+    if (MH_CreateHook(fn, (void*)&HookedRender, (void**)&g_orig_render) != MH_OK || MH_EnableHook(fn) != MH_OK) {
+        Log("camera: could not hook the scene render");
+        g_orig_render = nullptr;
+        return false;
+    }
+    Log("camera: scene render at exe+0x%llX (%zu call(s), play camera at client+0x%X)", SigRva(fn), hits.size(),
+        SigU32(hits[0] + 3));
+    return true;
+}
 
 // 0.2.0: the heap-made play client.
 bool PlayCameraInit2()
@@ -175,6 +229,10 @@ bool CameraInit()
     uint8_t* w2s = One("world-to-screen", SigFindAll(kWorldToScreenSig));
     if (!w2s) return false;
     g_w2s = (WorldToScreenFn)w2s;
+    if (RenderCameraInit()) {
+        Log("camera: world-to-screen exe+0x%llX; following the camera the game renders with", SigRva(w2s));
+        return true;
+    }
     bool play = PlayCameraInit();
     bool editor = EditorCameraInit();
     Log("camera: world-to-screen exe+0x%llX; play camera %s, editor camera %s", SigRva(w2s), play ? "ok" : "MISSING",

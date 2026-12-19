@@ -44,3 +44,7 @@ GroundHeightFn TeleportGroundHeight(); // queued; applied on the next tick
 void TeleportToMachine(uintptr_t id, const std::string& name);
 // How far from a drivable vehicle to land (stations use the game's clear-spot search).
 void TeleportSetMachineDistance(float metres);
+// Game thread only: the vehicle the local player is driving (null on foot or if unknown), with its
+// name, and the state offset of the machines list it is in.
+void* TeleportDrivenVehicle(void* state, std::string* name);
+unsigned TeleportMachinesOffset();

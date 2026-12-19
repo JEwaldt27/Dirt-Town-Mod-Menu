@@ -552,3 +552,18 @@ void TeleportToMachine(uintptr_t id, const std::string& name)
     g_target_id = id;
     g_target_name = name;
 }
+
+void* TeleportDrivenVehicle(void* state, std::string* name)
+{
+    if (!g_found || !G.controlled || !state) return nullptr;
+    auto* begin = *(void***)At(state, G.machines);
+    auto* end = *(void***)At(state, G.machines + 8);
+    long long i = *(int*)At(state, G.controlled);
+    if (!begin || end < begin || i < 0 || i >= end - begin || !begin[i]) return nullptr;
+    void* m = begin[i];
+    if (G.find_walker(state, m)) return nullptr; // on foot: the walker is what is controlled
+    if (name) *name = MachineName(m);
+    return m;
+}
+
+unsigned TeleportMachinesOffset() { return g_found ? G.machines : 0; }

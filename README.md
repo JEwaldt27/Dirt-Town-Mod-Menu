@@ -17,6 +17,8 @@ An in-game mod menu for **Dirt Town**. Press **Insert** (or **F7**) in game to o
   hour or running as a day and night cycle.
 - **Drilling and dynamite:** more charges at once, no firing delay or safety distance, faster
   drilling, deeper holes, longer reach, bigger blasts and harder throws.
+- **Truck bed:** fill the bed of the truck you're driving with dirt, gravel, sand or any other
+  material on the site, up to 20 m³ at a time.
 
 It is a single `version.dll` that you drop next to the game's exe. It doesn't
 modify any game files, and you uninstall it by deleting that DLL. The version is on the menu's
@@ -33,7 +35,7 @@ title bar, and the menu tells you when a new release is out.
 <table>
   <tr>
     <td align="center"><a href="docs/screenshots/tab-1-Money.png"><img src="docs/screenshots/tab-1-Money.png" width="260" alt="Money tab with the shop"></a><br><b>Money</b> and the shop</td>
-    <td align="center"><a href="docs/screenshots/tab-4-World.png"><img src="docs/screenshots/tab-4-World.png" width="260" alt="World tab"></a><br><b>World:</b> weather, time, dynamite</td>
+    <td align="center"><a href="docs/screenshots/tab-4-World.png"><img src="docs/screenshots/tab-4-World.png" width="260" alt="World tab"></a><br><b>World:</b> weather, time, dynamite, truck bed</td>
     <td align="center"><a href="docs/screenshots/tab-3-Teleport.png"><img src="docs/screenshots/tab-3-Teleport.png" width="260" alt="Teleport tab"></a><br><b>Teleport</b></td>
   </tr>
   <tr>
@@ -193,6 +195,13 @@ Each is a checkbox with its own slider, and shows the site's figure next to the 
 Turn a setting off and the site's own figure comes back. All of these, and the shop and weather
 settings, are remembered between launches.
 
+### World: truck bed
+Get in the dump truck, pick a **Material** (any the site has: dirt, sand, gravel, clay, rock,
+topsoil, the ores…) and an **Amount** (0.5 – 20 m³; the dump body holds about 10 m³ level with its
+sides), then press **Fill my truck's bed**. The load is a real one, laid by the game's own code:
+it settles, tips and dumps like one dug with a loader. A line under the button says how much went
+in, or that the vehicle you're in has no bed.
+
 ### Menu: version, keys and updates
 - The version is on the title bar (**Dirt Town Mod Menu v1.6.0**).
 - **Keys** (at the bottom of the menu): click a key and press another to rebind it (Esc cancels),
@@ -205,8 +214,8 @@ settings, are remembered between launches.
 ### Status
 
 Every feature was tested in game on Dirt Town 0.1.0, build `9b728dc85f75`. The game has since moved
-to **0.2.0**, and the mod has been updated for build `3c3449b46d64` (2026-12-13): every feature is
-found in that build again, and is waiting for an in-game test there.
+to **0.2.0**, and the mod runs on its latest build, `25c710534b58` (2026-12-13): every feature is
+found there, and the truck bed and the hologram have been tested in game on it.
 
 | Feature | Status |
 |---|---|
@@ -222,6 +231,7 @@ found in that build again, and is waiting for an in-game test there.
 | Weather and season | ✅ Working |
 | Time of day | ✅ Working |
 | Drilling and dynamite | ✅ Working |
+| Truck bed fill | ✅ Working |
 | Update check | ✅ Working |
 
 Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#contributing).
@@ -232,7 +242,7 @@ Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#con
 
 | | |
 |---|---|
-| Game version | **Dirt Town 0.2.0**, build `3c3449b46d64` (Windows, Steam, updated 2026-12-13), and the 0.2.0 build before it, `5c25db8fe242`. For 0.1.0 build `9b728dc85f75`, use release v1.5.0; for `32f1c090b71d`, v1.2.0. |
+| Game version | **Dirt Town 0.2.0**, build `25c710534b58` (Windows, Steam, updated 2026-12-13), and the 0.2.0 builds before it, `3c3449b46d64` and `5c25db8fe242`. For 0.1.0 build `9b728dc85f75`, use release v1.5.0; for `32f1c090b71d`, v1.2.0. |
 | OS | Windows 10 / 11 (64-bit) |
 | Graphics | Direct3D 12, the game's only renderer |
 | Multiplayer | Use **single-player or as the host**. As a client, the host owns money, positions, the shop and the weather, and will override your changes. |
@@ -402,6 +412,7 @@ under `[livemap]`, and:
 | `[shop]` | `machines`, `free`, `price_<machine>` |
 | `[world]` | `hold_weather`, `temperature`, `rain`, `snowfall`, `hold_wetness`, `wetness`, `time_mode` (0 the site's, 1 held, 2 cycle), `hour`, `day_minutes` |
 | `[blasting]` | `<setting>_on` and its value: `charges`, `fire_s`, `safe_m`, `drill_speed`, `depth`, `reach`, `blast_size`, `throw` |
+| `[truckload]` | `material`, `amount` (m³) |
 
 Delete it to go back to the defaults.
 
@@ -588,6 +599,12 @@ level editor, which keeps a camera of its own: that one (`client+0x1AE80`, its f
 own set-up code and checked against the near and far planes (0.3 m and 2000 m) the game stores
 at `camera+0x30`.
 
+On 0.2.0 the play client lives on the heap and is replaced when a save loads, so the mod follows
+the camera another way: it hooks the game's per-frame scene render, which is handed the camera it
+draws with as its fourth argument (the play loop's at `client+0x36E20`, the level editor's its
+own). The render is found through its five calls from the play loop, which must all agree on it.
+The camera is used only while the game is rendering with it, so nothing is drawn while a site loads.
+
 **The path.** On the game thread, every few seconds and whenever the route changes, each segment is
 sampled every metre with the game's ground-height function (fewer samples on very long routes, at
 most 20,000). Each frame the overlay projects the left and right edges of the ribbon at each
@@ -644,12 +661,22 @@ place in the block just before the reader names it (`lea rdx, [name]`). While a 
 every tick; the site's own figure is kept and put back when it goes off, or taken again when a
 site loads.
 
-### 14. Update check
+### 14. Truck bed
+When a save loads, the game gives each truck its load back with
+`Lay(state, machine, material, m3)`, which finds the machine's container (for the hook truck, the
+body it carries), lays the material in it as a settled load and returns the m³ laid. The mod finds
+it through that call in the site loader and checks it walks the same machines list as the teleport
+code, then calls it on the game thread with the vehicle you're driving. Materials are numbered by
+their place in the site's list (`site+0x31D8`, rows of 0x170 bytes, each starting with its name);
+the mod reads the names itself, because the game's own by-name lookup ends the program on a name
+it doesn't have.
+
+### 15. Update check
 On a background thread, with WinHTTP, the mod asks the GitHub API for this repository's latest
 release. Nothing
 blocks the game, and a failed check just says so in the Updates section.
 
-### 15. Drawing the menu: D3D12 overlay
+### 16. Drawing the menu: D3D12 overlay
 The game renders through SDL3's GPU API on Direct3D 12. `src/overlay.cpp` creates a throwaway
 device and swapchain just to read their vtables, then hooks:
 
@@ -833,6 +860,7 @@ Lessons from the 2026-12-07 update, which broke five patterns:
 │   ├── shop.cpp/.h       The station shop: the game's machines, free shop
 │   ├── weather.cpp/.h    Season, weather and the time of day (the World tab)
 │   ├── blast.cpp/.h      Drilling and dynamite figures
+│   ├── truckload.cpp/.h  Filling the truck's bed
 │   ├── keys.cpp/.h       Rebindable keys
 │   ├── updates.cpp/.h    The update check
 │   ├── menu.cpp/.h       The ImGui menu
