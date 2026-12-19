@@ -19,6 +19,7 @@
 #include "waypoints.h"
 #include "shop.h"
 #include "truckload.h"
+#include "compact.h"
 #include "weather.h"
 #include "blast.h"
 #include <windows.h>
@@ -109,6 +110,7 @@ void HookedTick(void* state, void* a2, void* a3, void* a4)
         WeatherOnTick(state);
         BlastOnTick(state);
         TruckLoadOnTick(state);
+        CompactOnTick(state);
     }
     g_orig_tick(state, a2, a3, a4);
 }

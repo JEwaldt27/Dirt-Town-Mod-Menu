@@ -5,6 +5,7 @@
 #include "weather.h"
 #include "blast.h"
 #include "truckload.h"
+#include "compact.h"
 #include "log.h"
 #include "overlay.h"
 #include "spots.h"
@@ -36,6 +37,7 @@ static DWORD WINAPI InitThread(LPVOID)
     WeatherInit();
     BlastInit();
     TruckLoadInit(); // after GameInit: it checks the machines list teleport found
+    CompactInit();
     if (!CameraInit()) Log("camera: not found -- the waypoint hologram is off (the route still shows on the mini-map)");
     OverlayInit();
     return 0;

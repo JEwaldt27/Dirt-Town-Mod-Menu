@@ -19,6 +19,7 @@ An in-game mod menu for **Dirt Town**. Press **Insert** (or **F7**) in game to o
   drilling, deeper holes, longer reach, bigger blasts and harder throws.
 - **Truck bed:** fill the bed of the truck you're driving with dirt, gravel, sand or any other
   material on the site, up to 20 m³ at a time.
+- **Roller:** one pass packs the ground to 100%.
 
 It is a single `version.dll` that you drop next to the game's exe. It doesn't
 modify any game files, and you uninstall it by deleting that DLL. The version is on the menu's
@@ -35,7 +36,7 @@ title bar, and the menu tells you when a new release is out.
 <table>
   <tr>
     <td align="center"><a href="docs/screenshots/tab-1-Money.png"><img src="docs/screenshots/tab-1-Money.png" width="260" alt="Money tab with the shop"></a><br><b>Money</b> and the shop</td>
-    <td align="center"><a href="docs/screenshots/tab-4-World.png"><img src="docs/screenshots/tab-4-World.png" width="260" alt="World tab"></a><br><b>World:</b> weather, time, dynamite, truck bed</td>
+    <td align="center"><a href="docs/screenshots/tab-4-World.png"><img src="docs/screenshots/tab-4-World.png" width="260" alt="World tab"></a><br><b>World:</b> weather, time, dynamite, truck bed, roller</td>
     <td align="center"><a href="docs/screenshots/tab-3-Teleport.png"><img src="docs/screenshots/tab-3-Teleport.png" width="260" alt="Teleport tab"></a><br><b>Teleport</b></td>
   </tr>
   <tr>
@@ -202,8 +203,14 @@ sides), then press **Fill my truck's bed**. The load is a real one, laid by the 
 it settles, tips and dumps like one dug with a loader. A line under the button says how much went
 in, or that the vehicle you're in has no bed.
 
+### World: roller
+Tick **Pack to 100% in one pass**, then drive the roller: the ground under its drum is packed to
+its material's full packing as it goes, so the panel's GROUND line reads **100%** behind you after
+one pass. While you're moving it may show 9x% for a moment, as the drum reaches fresh ground the
+mod packs a tick later. Only the roller is affected; other machines pack the ground as usual.
+
 ### Menu: version, keys and updates
-- The version is on the title bar (**Dirt Town Mod Menu v1.6.0**).
+- The version is on the title bar (**Dirt Town Mod Menu v1.7.0**).
 - **Keys** (at the bottom of the menu): click a key and press another to rebind it (Esc cancels),
   **X** clears it, **Reset** puts the defaults back.
 - **Update check:** when the game starts, the mod asks GitHub for its latest release. If it is
@@ -232,6 +239,7 @@ found there, and the truck bed and the hologram have been tested in game on it.
 | Time of day | ✅ Working |
 | Drilling and dynamite | ✅ Working |
 | Truck bed fill | ✅ Working |
+| Roller: 100% in one pass | ✅ Working |
 | Update check | ✅ Working |
 
 Found a problem? See [Troubleshooting](#troubleshooting) and [Contributing](#contributing).
@@ -413,6 +421,7 @@ under `[livemap]`, and:
 | `[world]` | `hold_weather`, `temperature`, `rain`, `snowfall`, `hold_wetness`, `wetness`, `time_mode` (0 the site's, 1 held, 2 cycle), `hour`, `day_minutes` |
 | `[blasting]` | `<setting>_on` and its value: `charges`, `fire_s`, `safe_m`, `drill_speed`, `depth`, `reach`, `blast_size`, `throw` |
 | `[truckload]` | `material`, `amount` (m³) |
+| `[roller]` | `full_pack` |
 
 Delete it to go back to the defaults.
 
@@ -671,12 +680,22 @@ their place in the site's list (`site+0x31D8`, rows of 0x170 bytes, each startin
 the mod reads the names itself, because the game's own by-name lookup ends the program on a name
 it doesn't have.
 
-### 15. Update check
+### 15. Roller
+The roller's panel reads the ground under the drum with the game's own
+`READ(out, state, machine)`, which walks the cells the drum covers and looks each up: a plain
+column through `COLUMN(grid, cell)`, a stacked one (an overhang) through a block table. Each cell's
+32-byte record keeps its packing in the low 16 bits at `+0x08` (0 loose to 65535), and the panel
+shows the average over the cap of the material it reports (`pack_max`, material row `+0x12C`). While
+the setting is on, the mod calls `READ` for the roller you drive each tick, catches every cell it
+looks up (by hooking the lookup, only during its own call), and raises each one to that cap. It only
+runs for a vehicle named `compactor` or `roller` that has a spec and a drum list.
+
+### 16. Update check
 On a background thread, with WinHTTP, the mod asks the GitHub API for this repository's latest
 release. Nothing
 blocks the game, and a failed check just says so in the Updates section.
 
-### 16. Drawing the menu: D3D12 overlay
+### 17. Drawing the menu: D3D12 overlay
 The game renders through SDL3's GPU API on Direct3D 12. `src/overlay.cpp` creates a throwaway
 device and swapchain just to read their vtables, then hooks:
 
@@ -861,6 +880,7 @@ Lessons from the 2026-12-07 update, which broke five patterns:
 │   ├── weather.cpp/.h    Season, weather and the time of day (the World tab)
 │   ├── blast.cpp/.h      Drilling and dynamite figures
 │   ├── truckload.cpp/.h  Filling the truck's bed
+│   ├── compact.cpp/.h    The roller's 100% packing
 │   ├── keys.cpp/.h       Rebindable keys
 │   ├── updates.cpp/.h    The update check
 │   ├── menu.cpp/.h       The ImGui menu
